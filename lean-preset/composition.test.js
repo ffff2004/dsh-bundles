@@ -60,6 +60,12 @@ test('lean-ptc has exactly the lean composition plus the PTC executor', () => {
   }
 })
 
+test('all lean presets mount Office tools', () => {
+  for (const { config } of declarations) {
+    assert.equal(config.plugins.find(row => row.id === 'tool-office')?.name, '@deepseek-ai/dsh-tool-office', config.id)
+  }
+})
+
 test('rows removed for DSH 0.2.2 stay removed', () => {
   for (const row of declarations) {
     const plugins = row.config.plugins

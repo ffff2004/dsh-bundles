@@ -180,6 +180,8 @@
           # sits loose — no realm.
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
+          - id: tool-office
+            name: '@deepseek-ai/dsh-tool-office'
 
           # `ask_user_question` consumes the host `userQuestions` service and
           # needs a UI answerer to settle; without one it fails immediately
@@ -262,6 +264,8 @@
               modelDiscovery: true
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
+          - id: tool-office
+            name: '@deepseek-ai/dsh-tool-office'
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
           - id: tool-cordis
@@ -343,6 +347,8 @@
               modelDiscovery: true
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
+          - id: tool-office
+            name: '@deepseek-ai/dsh-tool-office'
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
           # Keep the official PTC-only guidance and generated SDK intact.

@@ -47,6 +47,12 @@ test('only inserts three independent preset declarations, without changing defau
   assert.equal(preset('lean-ptc').config.order, 7)
 })
 
+test('all lean presets use the persona prefix as the complete prompt', () => {
+  for (const { config } of declarations) {
+    assert.equal(config.plugins.find(row => row.id === 'persona').config.complete, true, config.id)
+  }
+})
+
 test('lean-ptc has exactly the lean composition plus the PTC executor', () => {
   const base = preset('lean').config.plugins
   const ptc = preset('lean-ptc').config.plugins

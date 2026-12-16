@@ -1,7 +1,7 @@
 # The `lean`, `lean-cordis`, and `lean-ptc` presets as a bundle patch: independent
 # declarations mounted by the preset registry in the profile's composition.
 #
-# Only lean and lean-cordis use the prefix as the entire prompt. The skill catalog
+# Each preset uses its prefix as the entire prompt. The skill catalog
 # and workspace instructions still arrive separately as pre-step messages.
 #
 # Plane rule: most rows below contribute to HOST registries (`systemPrompt`,
@@ -269,7 +269,7 @@
             name: '@deepseek-ai/dsh-plugin-market/tools'
             disabled: !!js "!ctx.get('profileContext')"
 
-    # PTC needs standard prompt assembly for its instructions and generated SDK.
+    # ptc-prompt exposes the executor's instructions and SDK as one variable.
     - id: preset-lean-ptc
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -281,8 +281,11 @@
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
-              complete: false
-              prefix: You are a helpful assistant powered by the {{model}} model.
+              complete: true
+              prefix: |-
+                You are a helpful assistant powered by the {{model}} model.
+
+                {{lean_ptc}}
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -343,3 +346,5 @@
           # Requires the Host's ptcRuntime; do not isolate or provide it here.
           - id: tool-executor-ptc
             name: '@deepseek-ai/dsh-tool-executor-ptc'
+          - id: ptc-prompt
+            name: '@ffff2004-dsh-packages/lean-preset/ptc-prompt'

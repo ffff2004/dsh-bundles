@@ -40,9 +40,7 @@ function fixture(t, manifests = [base()], sources = [baseline]) {
 function run(root, tool) {
   const [command, args] = tool === 'eslint'
     ? [join(repo, 'node_modules/.bin/eslint'), ['--config', join(repo, 'eslint.config.mjs'), '.']]
-    : tool === 'syncpack'
-      ? [join(repo, 'node_modules/.bin/syncpack'), ['lint', '--config', join(repo, '.syncpackrc.json')]]
-      : [process.execPath, [cli]]
+    : [process.execPath, [cli]]
   const result = spawnSync(command, args, { cwd: root, encoding: 'utf8' })
   assert.ifError(result.error)
   return { status: result.status, output: result.stdout + result.stderr }
@@ -60,7 +58,7 @@ function rejects(root, tool, pattern) {
 
 test('real CLIs accept ordinary owned deps, shared peer ranges and exact dev versions', t => {
   const root = fixture(t)
-  for (const tool of ['eslint', 'syncpack', 'policy']) passes(root, tool)
+  for (const tool of ['eslint', 'policy']) passes(root, tool)
 })
 
 for (const [title, source] of [
@@ -193,22 +191,20 @@ test('cordis ctx contract is scoped to codex-live, exact 4.0.5 is not DSH 0.x', 
   rejects(fixture(t, [pkg]), 'policy', /stale unused-peer host contract/u)
 })
 
-test('only Syncpack rejects cross-bundle drift when each exact dev satisfies its peer', t => {
-  const a = base()
-  const b = base()
-  b.name = '@ffff2004-dsh-packages/other'
-  b.devDependencies['@deepseek-ai/dsh-llm'] = '1.3.0-beta.5'
-  const root = fixture(t, [a, b])
-  rejects(root, 'syncpack', /dsh-llm/u)
-  passes(root, 'policy')
-})
-
-test('Syncpack separates peer ranges from exact dev versions, and enforces owned versions', t => {
+test('bundles may use different runtime and dev versions with disjoint peer ranges', t => {
   const a = base()
   const b = base()
   b.name = '@ffff2004-dsh-packages/other'
   b.dependencies['@deepseek-ai/schemastery'] = '3.18.4'
-  rejects(fixture(t, [a, b]), 'syncpack', /schemastery/u)
+  b.peerDependencies['@deepseek-ai/dsh-llm'] = '^2.0.0'
+  b.devDependencies['@deepseek-ai/dsh-llm'] = '2.1.0'
+  const root = fixture(t, [a, b])
+  passes(root, 'eslint')
+  passes(root, 'policy')
+
+  b.devDependencies['@deepseek-ai/dsh-llm'] = a.devDependencies['@deepseek-ai/dsh-llm']
+  json(join(root, 'bundle-1/package.json'), b)
+  rejects(root, 'policy', /does not satisfy peer/u)
 })
 
 test('new workspace bundle is automatically checked; out-of-workspace bundle fails discovery', t => {

@@ -1,6 +1,6 @@
 # Lean agent presets
 
-提供三个轻量级 agent preset，使用标准系统提示拼装，保留工具指导和动态运行时上下文。
+三个预设均设置 `complete: true`，仅用 `prefix` 作为系统提示。`lean-ptc` 的前缀额外包含官方 PTC 指导和工具 SDK 声明。Skills 目录和 `AGENTS.md` 仍通过独立消息注入。
 
 | ID | 显示名称 | 能力 |
 | --- | --- | --- |
@@ -24,9 +24,9 @@
 
 ## 轻量 PTC 模式
 
-`lean-ptc` 的基础插件配置与 `lean` 完全相同，仅增加 `@deepseek-ai/dsh-tool-executor-ptc`。
+`lean-ptc` 通过 `{{lean_ptc}}` 引用 DSH 执行器在本次组装时生成的 `tools:ptc-only` 和 `tools:sdk`，不引入其他提示章节。任一章节缺失或为空时，提示组装会报错并指出章节名。
 
-- 模型仅看到 `run_code` 工具 schema 和生成的工具 SDK，通过代码中的 `await tools.read(...)` 等绑定调用工具，不能直接调用 SDK 工具名。保留官方 PTC 调用指导，不覆盖 Persona 或系统提示。
+- 模型通过 `run_code` 中的 `await tools.read(...)` 等 SDK 绑定调用工具，不能直接调用 SDK 工具名。
 - 宿主必须已挂载 `@deepseek-ai/dsh-ptc-runtime-node` 提供 `ptcRuntime`；缺失时不会进入 PTC 模式。工具注册表和运行时仍由 Host 提供。
 
 ## 使用

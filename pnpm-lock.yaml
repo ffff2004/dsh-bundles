@@ -105,6 +105,9 @@ importers:
 
   lean-preset:
     devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: 4.1.0
+        version: 4.1.0
       '@deepseek-ai/dsh-agent-instructions':
         specifier: 0.2.2-rc.3
         version: 0.2.2-rc.3(5d1768c720825883b58daf1762f72f30)
@@ -114,9 +117,15 @@ importers:
       '@deepseek-ai/dsh-persona':
         specifier: 0.2.2-rc.3
         version: 0.2.2-rc.3(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-system-prompt@0.2.2-rc.3(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-llm@0.2.2-rc.3(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-error@0.2.2-rc.3(@deepseek-ai/cordis@4.1.0)))(@deepseek-ai/dsh-scope@0.2.2-rc.3(@deepseek-ai/cordis@4.1.0)))
+      '@deepseek-ai/dsh-scope':
+        specifier: 0.2.2-rc.3
+        version: 0.2.2-rc.3(@deepseek-ai/cordis@4.1.0)
       '@deepseek-ai/dsh-skill-filesystem':
         specifier: 0.2.2-rc.3
         version: 0.2.2-rc.3(567306aa933659cfb7013ba39e59920e)
+      '@deepseek-ai/dsh-system-prompt':
+        specifier: 0.2.2-rc.3
+        version: 0.2.2-rc.3(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-llm@0.2.2-rc.3(@deepseek-ai/cordis@4.1.0)(@deepseek-ai/dsh-error@0.2.2-rc.3(@deepseek-ai/cordis@4.1.0)))(@deepseek-ai/dsh-scope@0.2.2-rc.3(@deepseek-ai/cordis@4.1.0))
       '@deepseek-ai/dsh-tool-fs':
         specifier: 0.2.2-rc.3
         version: 0.2.2-rc.3(5aa0362357870ffcb6b88cfb71be6ce3)

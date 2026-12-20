@@ -2,10 +2,13 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
+import { Context } from '@deepseek-ai/cordis'
 import { Config as agentInstructionsConfig } from '@deepseek-ai/dsh-agent-instructions'
 import { resolveConfig as resolvePrunerConfig } from '@deepseek-ai/dsh-compaction-tool-result-pruner'
-import { Config as personaConfig } from '@deepseek-ai/dsh-persona'
+import * as Persona from '@deepseek-ai/dsh-persona'
+import { createScope } from '@deepseek-ai/dsh-scope'
 import { Config as skillFilesystemConfig } from '@deepseek-ai/dsh-skill-filesystem'
+import SystemPrompt, { renderPrompt } from '@deepseek-ai/dsh-system-prompt'
 import { Config as toolFsConfig } from '@deepseek-ai/dsh-tool-fs'
 import { Config as toolSubagentConfig } from '@deepseek-ai/dsh-tool-subagent'
 import { Config as toolWebConfig } from '@deepseek-ai/dsh-tool-web'
@@ -22,6 +25,7 @@ const patches = document.toJS()
 const declarations = patches.flatMap(patch => patch.insert ?? [])
 const preset = id => declarations.find(row => row.config.id === id)
 const ptcExecutorName = '@deepseek-ai/dsh-tool-executor-ptc'
+const ptcPromptName = '@ffff2004-dsh-packages/lean-preset/ptc-prompt'
 
 function checkIds(rows) {
   assert.equal(new Set(rows.map(row => row.id)).size, rows.length)
@@ -47,16 +51,45 @@ test('only inserts three independent preset declarations, without changing defau
   assert.equal(preset('lean-ptc').config.order, 7)
 })
 
-test('lean-ptc has exactly the lean composition plus the PTC executor', () => {
-  const base = preset('lean').config.plugins
+test('all lean presets use complete personas', () => {
+  for (const { config } of declarations) {
+    assert.equal(config.plugins.find(row => row.id === 'persona').config.complete, true, config.id)
+  }
+})
+
+test('lean-ptc differs from lean only in prompt assembly and the PTC executor', () => {
+  const base = structuredClone(preset('lean').config.plugins)
+  base.find(row => row.id === 'persona').config.prefix += '\n\n{{lean_ptc}}'
   const ptc = preset('lean-ptc').config.plugins
-  assert.deepEqual(ptc.filter(row => row.name !== ptcExecutorName), base)
-  assert.deepEqual(ptc.filter(row => row.name === ptcExecutorName), [{
-    id: 'tool-executor-ptc',
-    name: ptcExecutorName,
-  }])
+  assert.deepEqual(ptc, [...base,
+    { id: 'tool-executor-ptc', name: ptcExecutorName },
+    { id: 'ptc-prompt', name: ptcPromptName },
+  ])
   for (const id of ['lean', 'lean-cordis']) {
-    assert.equal(preset(id).config.plugins.some(row => row.name === ptcExecutorName), false)
+    assert.equal(preset(id).config.plugins.some(row => [ptcExecutorName, ptcPromptName].includes(row.name)), false)
+  }
+})
+
+test('lean-ptc renders only the persona and current executor sections in its own scope', async t => {
+  const ctx = new Context()
+  t.after(() => ctx.fiber.dispose())
+  await ctx.plugin(SystemPrompt, {})
+  ctx.systemPrompt.variable('model', () => 'Test')
+  ctx.systemPrompt.section({ name: 'other', order: 10, text: 'Unrelated guidance' })
+  const scope = { agent: 'ptc' }
+  const agent = createScope(ctx, scope).ctx
+  const plugins = preset('lean-ptc').config.plugins
+  await agent.plugin(Persona, plugins.find(row => row.id === 'persona').config)
+  await agent.plugin(await import(ptcPromptName))
+  const render = async () => renderPrompt(await ctx.systemPrompt.assemble({ scope }))
+  assert.match(renderPrompt(await ctx.systemPrompt.assemble()), /Unrelated guidance/)
+  await assert.rejects(render, /tools:ptc-only/)
+  ctx.systemPrompt.section({ name: 'tools:ptc-only', order: 20, text: 'Use run_code.' })
+  let sdk = '  '
+  ctx.systemPrompt.section({ name: 'tools:sdk', order: 30, text: () => sdk, interpolate: false })
+  await assert.rejects(render, /tools:sdk/)
+  for (sdk of ['read({{literal}})', 'write()']) {
+    assert.equal(await render(), `You are a helpful assistant powered by the Test model.\n\nUse run_code.\n\n${sdk}`)
   }
 })
 
@@ -88,7 +121,7 @@ test('PTC keeps compaction providers and consumers in the same isolated group', 
 // the upstream package no longer supports.
 const configSchemas = new Map([
   ['@deepseek-ai/dsh-agent-instructions', agentInstructionsConfig],
-  ['@deepseek-ai/dsh-persona', personaConfig],
+  ['@deepseek-ai/dsh-persona', Persona.Config],
   ['@deepseek-ai/dsh-skill-filesystem', skillFilesystemConfig],
   ['@deepseek-ai/dsh-tool-fs', toolFsConfig],
   ['@deepseek-ai/dsh-tool-subagent', toolSubagentConfig],

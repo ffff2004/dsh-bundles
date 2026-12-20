@@ -1,15 +1,8 @@
 # The `lean`, `lean-cordis`, and `lean-ptc` presets as a bundle patch: independent
 # declarations mounted by the preset registry in the profile's composition.
 #
-# This is an AGENT-PLANE composition. The persona row below shadows the
-# deployment persona for this preset's sessions while keeping the `standard`
-# prompt construction: `complete` and `includeRuntimeContext` stay at their
-# defaults, so the first-party guidance section of every tool this preset mounts
-# and the dynamic runtime-context snapshot reach the model. The prefix is this
-# preset's own opener; the omitted suffix defaults to empty, as in `standard`.
-# Other host prompt sections are retained. The `skill` catalog
-# and the `agent-instructions` baseline arrive as pre-step messages rather than
-# prompt sections, so they reach this agent either way.
+# Each preset uses its prefix as the entire prompt. The skill catalog
+# and workspace instructions still arrive separately as pre-step messages.
 #
 # Plane rule: most rows below contribute to HOST registries (`systemPrompt`,
 # `tools`, `skills`) without publishing services and need no `isolate` realm.
@@ -23,7 +16,7 @@
       config:
         id: lean
         name: 轻量模式
-        description: 标准拼装的系统提示与一次性 bash，外加文件读写、交互提问、Skills、Web、后台任务、定时提醒与委派工具。
+        description: 精简系统提示与一次性 bash，外加文件读写、交互提问、Skills、Web、后台任务、定时提醒与委派工具。
         order: 5
         plugins:
           # ── identity and workspace instructions ───────────────────────────
@@ -31,6 +24,7 @@
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
+              complete: true
               prefix: You are a helpful assistant powered by the {{model}} model.
 
           # Workspace instructions: the user-global `$DSH_HOME/AGENTS.md` followed
@@ -202,6 +196,7 @@
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
+              complete: true
               prefix: You are a helpful assistant powered by the {{model}} model.
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
@@ -274,8 +269,7 @@
             name: '@deepseek-ai/dsh-plugin-market/tools'
             disabled: !!js "!ctx.get('profileContext')"
 
-    # Independent declaration: identical to lean except for the PTC executor.
-    # tools and ptcRuntime remain Host-owned; this row selects the executor only.
+    # ptc-prompt exposes the executor's instructions and SDK as one variable.
     - id: preset-lean-ptc
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -287,7 +281,11 @@
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
-              prefix: You are a helpful assistant powered by the {{model}} model.
+              complete: true
+              prefix: |-
+                You are a helpful assistant powered by the {{model}} model.
+
+                {{lean_ptc}}
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -345,7 +343,8 @@
             name: '@deepseek-ai/dsh-tool-present'
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
-          # Keep the official PTC-only guidance and generated SDK intact.
           # Requires the Host's ptcRuntime; do not isolate or provide it here.
           - id: tool-executor-ptc
             name: '@deepseek-ai/dsh-tool-executor-ptc'
+          - id: ptc-prompt
+            name: '@ffff2004-dsh-packages/lean-preset/ptc-prompt'

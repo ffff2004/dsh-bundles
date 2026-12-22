@@ -32,7 +32,9 @@ pnpm -r test    # 全部 bundle 行为测试（不会运行根测试）
 
 维护者参考文档放在 `docs/`；根目录保留本文件作为入口。
 
-在新增 bundle README 时包括“兼容性”小节，说明：实现和单元测试面向的 DSH 版本，以及在哪些版本上实测可用。
+bundle README 面向用户，在其中包括“兼容性”小节，说明实现和单元测试面向的 DSH 版本。
+
+新增 bundle 时创建 `reference.md`，为维护者提供上下文，列出依赖的关键 DSH 代码路径和关键符号，并注明 DSH 版本 tag 和 commit。DSH 源码路径相对 DSH 仓库根目录。其他关键外部参考资料（优先官方/一手来源）也可以列出。
 
 修改 bundle 用户可见行为或编写 changeset/changelog 时，先读[Changesets 约定](<.changeset/README.md>)。
 

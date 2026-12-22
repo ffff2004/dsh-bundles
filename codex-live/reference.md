@@ -1,0 +1,14 @@
+# codex-live 维护参考
+
+按 [README 兼容性](README.md#兼容性) 的实现与单测基准核对：DSH tag `dsh-v0.2.1-rc.3`，commit `1f81c047fc48fa190a683e469daa699857e9afe8`。
+
+## 模型路由（[index.js](index.js)）
+
+- `packages/llm/llm-pi-ai/src/adapter.ts` → `PiAiAdapter`：通过 `profiles` 读取动态模型表，调用 `resolveApiKey` 获取当前凭据。升级时核对 `streamSimple` 的调用链：删除 `prompt_cache_key` 依赖包装后的 pi-ai `onPayload`，不是 DSH 配置项。
+- `packages/llm/llm/src/index.ts` → `LlmRuntime.registerAdapter`：首次注册后保留返回的 `AdapterRegistrationHandle`；模型签名变化时调用 `replace([route])`，触发 `llm/adapters-updated`。错误使用同一宿主模块的 `LlmError`，避免重复安装破坏 `HarnessError` 实例判定。
+- `packages/util/launch-environment/src/index.ts` → `launchEnvironmentOf` 提供启动环境快照；`packages/llm/llm/src/content.ts` → `resolveImageAttachmentAccess` 结合 `attachments` 和 `fs.processPathFromHostPath` 解析图片访问方式。
+
+## 额度页（[routes.js](routes.js)、[client.js](client.js)）
+
+- `packages/client/connection/src/rpc.ts` → `ConnectionFetchRoute`：仅在 `connection` 可用时经 `connection.fetch.register` 注册查询与消费路由。远程访问依赖 `packages/client/connection/src/rpc-host.ts` 的 `HostConnectionService` 拒绝非 owner 请求（403），并非由页面控制权限。
+- `packages/client/ui-settings-general/src/client/index.ts` 声明 `settings.section` 列表插槽；浏览器端在此注册 `codex-quota`，不参与模型路由注册。

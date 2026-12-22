@@ -11,12 +11,13 @@
   },
   "engines": { "dsh": ">=0.2.1-rc.2 <0.3.0-0" },
   "meta": {
-    "title": "Preview download",
+    "title": "[Deprecated] Preview download",
     "description": "Adds a download control to the Web document-preview toolbar, streaming the previewed workspace file from an authenticated Host route."
   },
   "exports": {
     ".": "./index.js",
-    "./client": "./client.js"
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json"
   },
   "scripts": { "test": "node --test" },
   "dsh": {

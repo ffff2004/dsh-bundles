@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "[Deprecated] Preview download",
+    "description": "Adds a download control to the Web document-preview toolbar, streaming the previewed workspace file from an authenticated Host route."
+  }
+}

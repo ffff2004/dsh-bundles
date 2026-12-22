@@ -1,5 +1,7 @@
 # Preview download
 
+> **Deprecated**: Maintenance has ended. Last verified on DSH `0.2.2-rc.5`. Use [DSH-better-sidebar](https://github.com/omdsh-dev/DSH-better-sidebar) instead. Existing installations can continue to run, and historical versions and tags are retained. See the [deprecation policy](<../docs/deprecated-bundles.md>).
+
 Adds a download control to the Document preview toolbar in the DSH Web UI, so a
 previewed workspace file can be saved through the browser's own download
 manager.

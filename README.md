@@ -10,8 +10,6 @@
 | [shell-description](<dsh-shell-description/README.md>) | 从 agent 可见的 `bash` / `pwsh` 工具定义中隐藏 `description` 参数。 |
 | [github-link](<github-link/README.md>) | 在 Web 会话右上角打开当前 workspace 的 GitHub 仓库；多个仓库可从下拉菜单选择。 |
 | [lean-preset](<lean-preset/README.md>) | 提供“轻量模式”“轻量创造模式”和“轻量 PTC 模式”，减少提供的工具，节省 token。 |
-| [preview-download](<preview-download/README.md>) | 在 Web UI 文档预览工具栏添加下载按钮，通过浏览器下载当前预览文件。 |
-| [preview-path](<preview-path/README.md>) | 把文档预览和文件树的路径行变成可编辑输入框，新增可多开的目录页。 |
 | [skill-name-mapping](<skill-name-mapping/README.md>) | 自动发现本地技能，将技能名称中的 ASCII 大写字母映射为小写；不修改源文件，并检查非法名称与命名冲突。 |
 
 [已弃用的 Bundle](<docs/deprecated-bundles.md>)

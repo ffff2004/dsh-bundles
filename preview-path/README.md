@@ -1,5 +1,7 @@
 # Preview path
 
+> **Deprecated**: Maintenance has ended. Last verified on DSH `0.2.2-rc.5`. Use [DSH-better-sidebar](https://github.com/omdsh-dev/DSH-better-sidebar) instead. Existing installations can continue to run, and historical versions and tags are retained. See the [deprecation policy](<../docs/deprecated-bundles.md>).
+
 Makes a path editable wherever the DSH Web UI shows one, and adds a directory
 page so a path can be opened as a directory rather than only as a file.
 

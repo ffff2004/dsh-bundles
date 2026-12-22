@@ -14,15 +14,16 @@ bundle 的 `package.json` `name` 使用 `@ffff2004-dsh-packages/<名称>`；源�
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm lint       # 只读检查
-pnpm test:lint  # 根 linter 行为测试
-pnpm test:release # 根版本与市场发布测试
-pnpm -r test    # 全部 bundle 行为测试（不会运行根测试）
+pnpm check  # 与 CI test job 一致：只读 lint、根检查器与发布测试、全部 bundle 测试
 ```
 
-所有 bundle 的测试入口统一为 `node --test`；只跑一个 bundle：`pnpm --filter @ffff2004-dsh-packages/shell-description test`。
+局部验证用 `pnpm lint`、`pnpm test:lint`、`pnpm test:release` 或 `pnpm -r test`（不含根测试）。只跑一个 bundle：`pnpm --filter @ffff2004-dsh-packages/shell-description test`。
 
-修改现有 bundle 时，在新 git worktree 中进行，以免破坏正在运行的实例。
+修改现有 bundle 时，在新 git worktree 中进行，以免破坏正在运行的实例。仓库内的 worktree 放在 `.agents/worktrees/`，检查时在目标 worktree 根目录运行命令。
+
+## Review
+
+以对应变更的 `pnpm lint` 通过结果为准，无需手工重复核对已覆盖的文件、声明、浏览器注册和文档同步契约。聚焦用户行为、运行时装配、兼容性证据、文案准确性和测试缺口。若改动涉及检查器、策略、扫描范围或疑似绕过，审查覆盖边界和正反例；未运行或失败的检查不能视为通过。
 
 ## 文档
 
@@ -32,9 +33,7 @@ pnpm -r test    # 全部 bundle 行为测试（不会运行根测试）
 
 维护者参考文档放在 `docs/`；根目录保留本文件作为入口。
 
-bundle README 面向用户，在其中包括“兼容性”小节，说明实现和单元测试面向的 DSH 版本。
-
-新增 bundle 时创建 `reference.md`，为维护者提供上下文，列出依赖的关键 DSH 代码路径和关键符号，并注明 DSH 版本 tag 和 commit。DSH 源码路径相对 DSH 仓库根目录。其他关键外部参考资料（优先官方/一手来源）也可以列出。
+新增 bundle、更新简介、兼容性或上游依据时，先读[维护记录与文档同步](<docs/bundle-maintenance.md>)。维护中的包提供 `maintenance.yaml`、用户 `README.md`、维护者 `reference.md` 和 `locale/zh.json`。`dsh.reference.tag` 就是实现与单测基准；中文简介以 locale 的 `meta.description` 为准。改源数据后运行 `pnpm sync:docs`，不要手改生成区块。
 
 修改 bundle 用户可见行为或编写 changeset/changelog 时，先读[Changesets 约定](<.changeset/README.md>)。
 

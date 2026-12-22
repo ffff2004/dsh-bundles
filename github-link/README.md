@@ -8,4 +8,10 @@
 
 ## 兼容性
 
-实现和单元测试面向 DSH Web `0.2.2-rc.3`，已在该版本上手工实测可用。Host 需要可执行 `git`，浏览器需支持 HTML Popover API 才能展开下拉菜单。
+<!-- sync:compatibility -->
+
+实现和单元测试面向 DSH `0.2.2-rc.3`。已在 `0.2.2-rc.3`、`0.2.2-rc.5` 上实测可用。
+
+<!-- /sync:compatibility -->
+
+在 DSH Web 上手工验证。Host 需要可执行 `git`，浏览器需支持 HTML Popover API 才能展开下拉菜单。

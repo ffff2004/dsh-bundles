@@ -1,0 +1,51 @@
+# 维护记录与文档同步
+
+每个包在自己的目录中维护事实。包名、加载范围和依赖仍由 `package.json` 声明，不在维护记录中重复。
+
+## 新建 bundle
+
+在工作树根目录运行 `pnpm new:bundle` 交互创建，或用 `pnpm new:bundle --help` 查看非交互参数。例如：
+
+```bash
+pnpm new:bundle example --dir example-source --client \
+  --tag dsh-v0.2.2-rc.5 --engines '>=0.2.2-rc.5 <0.3.0-0' \
+  --zh-title '示例' --zh-description '在会话里显示当前工作区。' \
+  --en-title 'Example' --en-description 'Show the current workspace in the conversation.'
+```
+
+默认目录名与短包名相同，省略 `--client` 只生成 Host 入口。命令从 `~/repos/deepseek-harness`（可用 `--dsh-repo` 指定）解析本地 tag 的 commit，不联网。已有目录或重名包不会被覆盖。
+
+脚手架生成初始版本 `0.0.0`、空实测记录、入口、patch、locale、测试和文档，并执行文档同步。它不安装依赖或创建 changeset。实现功能后补齐行为测试、用户说明和基准源码依据，运行 `pnpm install` 更新共享锁文件，再运行 `pnpm check`；发布前按 [Changesets 约定](<../.changeset/README.md>) 声明首次升级。
+
+## 更新维护记录
+
+1. 建立 `maintenance.yaml`。维护中示例：[github-link](<../github-link/maintenance.yaml>)。`status: active` 时，`dsh.reference.tag`（`dsh-v<版本>`）就是实现与单元测试基准；`commit` 是该 tag 对应的完整 DSH 源码 SHA。`dsh.verified` 只列实际运行验证过的 DSH 版本，没有记录写 `[]`。升级基准不自动增加实测记录。
+2. 在 `locale/zh.json` 的 `meta.description` 写面向用户的单行纯文本简介，不使用 Markdown 或表格分隔符。用 `exports["./locale/*.json"]` 导出语言文件。[市场生成器](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/apps/plugin-market-generator/src/metadata.ts) 通过 `locale/en.json` 定位语言目录，英文简介由该文件或 `package.json` 的 `description` 提供。修改市场文案时按 [Changesets 约定](<../.changeset/README.md>) 提交变更说明。
+3. 按下面的模板放置同步标记。执行 `pnpm sync:docs`，连同源数据提交生成结果。`pnpm lint` 只检查，不改文件。
+
+用户 `README.md` 的兼容性说明放在以下区块里，额外的系统、软件或浏览器要求写在结束标记之后：
+
+```markdown
+## 兼容性
+
+<!-- sync:compatibility -->
+
+<!-- /sync:compatibility -->
+```
+
+维护者 `reference.md` 在 H1 下放置基准区块：
+
+```markdown
+<!-- sync:reference -->
+
+<!-- /sync:reference -->
+```
+
+在区块之后用行内代码标明相对 DSH 仓库根的源码路径（例如 `packages/.../index.ts`）和关键符号；解释依赖的行为、取舍与升级风险。其他外部资料优先引用一手来源。
+
+弃用时按[弃用流程](<deprecated-bundles.md>)切换维护记录，填写 `deprecation.lastVerifiedDsh` 和 `replacement`（[无替代品](<../zotero-select/maintenance.yaml>)写 `null`，有则提供[名称和 URL](<../preview-path/maintenance.yaml>)）。不再同步该包内的历史文档。
+
+## Review 边界
+
+- 自动：[记录校验](<../scripts/maintenance.mjs>)检查状态、版本格式、同一 tag 的 SHA 一致性、基准满足 `engines.dsh`、市场标题前缀和弃用声明。历史实测版本在当前范围外只警告。[文档同步](<../scripts/check-documentation.mjs>)检查维护中包的基准与实测说明、源码参考区块、根目录表格和弃用清单。
+- 人工：核对上游 tag 实际指向、路径与符号的含义、测试覆盖和实测证据。lint 只检查引用形式，不访问上游，也不把历史实测解释为当前版本的兼容承诺。兼容范围是否合理见[依赖策略](<dependency-policy.md>)。

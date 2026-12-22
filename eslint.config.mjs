@@ -1,7 +1,8 @@
 import { relative } from 'node:path'
 import importX from 'eslint-plugin-import-x'
+import { clientRule } from './scripts/client-policy.mjs'
 import {
-  discoverBundles, importVisitors, isNodeRequire, isTestFile, packageName,
+  discoverBundles, excluded, importVisitors, isNodeRequire, isTestFile, packageName,
 } from './scripts/dependency-policy.mjs'
 
 const extraneous = importX.rules['no-extraneous-dependencies']
@@ -43,7 +44,12 @@ function ownManifestRule(bundle) {
 const root = process.cwd()
 const bundles = discoverBundles(root)
 export default [
-  { ignores: ['**/node_modules/**', '**/.git/**', '.dsh-source/**', '_site/**', '.plugin-market-cache/**'] },
+  { ignores: excluded },
+  ...bundles.map(bundle => ({
+    files: [`${bundle.path}/client.js`],
+    plugins: { client: { rules: { registration: clientRule(bundle) } } },
+    rules: { 'client/registration': 'error' },
+  })),
   ...bundles.map(bundle => ({
     files: [`${bundle.path}/**/*.{js,mjs,cjs}`],
     plugins: { bundle: { rules: { 'no-extraneous-dependencies': scopedExtraneous, 'own-manifest': ownManifestRule(bundle) } } },

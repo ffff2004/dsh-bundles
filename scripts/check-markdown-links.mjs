@@ -98,8 +98,8 @@ export function checkMarkdownFiles(files) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const root = process.cwd()
-  const files = execFileSync('git', ['ls-files', '-z', '--', '*.md'], { encoding: 'utf8' })
-    .split('\0').filter(Boolean).map(file => resolve(root, file))
+  const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', '*.md'], { encoding: 'utf8' })
+    .split('\0').filter(Boolean).map(file => resolve(root, file)).filter(existsSync)
   const errors = checkMarkdownFiles(files)
   if (errors.length) {
     console.error(errors.join('\n'))

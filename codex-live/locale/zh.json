@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "OpenAI Codex (live)",
+    "description": "复用本机 Codex CLI 的登录状态和模型缓存，自动更新模型列表并补充能力模板。在「设置 → Codex 额度」查看用量窗口和重置券。"
+  }
+}

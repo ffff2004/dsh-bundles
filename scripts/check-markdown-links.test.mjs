@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -19,6 +20,19 @@ async function check(files) {
   const root = await fixture(files)
   return checkMarkdownFiles(Object.keys(files).map(name => join(root, name)))
 }
+
+test('CLI checks untracked Markdown but skips ignored worktrees', async () => {
+  const cwd = await fixture({
+    '.gitignore': '/.agents/worktrees/\n',
+    '.agents/worktrees/other/README.md': '[broken](other-missing.md)',
+    'docs/new.md': '[broken](new-missing.md)',
+  })
+  execFileSync('git', ['init', '-q'], { cwd })
+  const result = spawnSync(process.execPath, [join(import.meta.dirname, 'check-markdown-links.mjs')], { cwd, encoding: 'utf8' })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /new-missing.md/)
+  assert.doesNotMatch(result.stderr, /other-missing.md/)
+})
 
 test('accepts local files, angle destinations, images, and fragments', async () => {
   const errors = await check({

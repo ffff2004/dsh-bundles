@@ -1,6 +1,10 @@
 # skill-name-mapping 维护参考
 
+<!-- sync:reference -->
+
 按 [README 兼容性](README.md#兼容性) 的实现与单测基准核对：DSH tag `dsh-v0.2.1-rc.2`，commit `687f282e8625c6b8d11ff58211a90524be2e4317`。
+
+<!-- /sync:reference -->
 
 ## 与原生发现的分工
 

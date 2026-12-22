@@ -1,6 +1,10 @@
 # github-link 维护参考
 
+<!-- sync:reference -->
+
 按 [README 兼容性](README.md#兼容性) 的实现与单测基准核对：DSH tag `dsh-v0.2.2-rc.3`，commit `38a6a5c965aa99ab525161efb7cc5cf1fe62fced`。
+
+<!-- /sync:reference -->
 
 ## 从会话定位工作区
 

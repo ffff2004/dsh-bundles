@@ -30,10 +30,7 @@ Release PR 只准备版本与 changelog；合并前不会发布。后续由各 c
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm lint
-pnpm test:lint
-pnpm test:release
-pnpm -r test
+pnpm check
 ```
 
 发布测试用临时 Git 仓库验证版本升级、tag 幂等与冲突、tags-only 和缓存隔离，不向远端发布。根工具不声明 `dsh.bundle`，市场按 [workspace globs](<../pnpm-workspace.yaml>) 发现独立包；依赖声明边界见[依赖策略](<dependency-policy.md>)。

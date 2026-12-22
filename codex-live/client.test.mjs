@@ -57,25 +57,10 @@ const factory = registered.factory((specifier) => {
 const api = factory.__test
 
 test('manifest declares the browser half and the settings-shell dependency', () => {
-  assert.equal(packageJson.exports['./client'], './client.js')
-  assert.equal(packageJson.dsh.client.platform, 'web')
   assert.ok(packageJson.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-settings-general'))
   assert.deepEqual(packageJson.dsh.bundle, { patch: './cordis.patch.yml' })
   assert.equal(registered.id, '@ffff2004-dsh-packages/codex-live')
   assert.deepEqual(factory.inject, ['slots', 'locale'])
-})
-
-test('client.js is one IIFE with a single module-loader statement', () => {
-  const stripped = clientSource
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/^\s*\/\/.*$/gm, '')
-    .trim()
-  assert.match(stripped, /^;\(function \(\) \{/)
-  assert.ok(stripped.endsWith('})()'))
-  assert.equal(/\bimport\s/u.test(stripped), false, 'no import declarations')
-  assert.equal(/\bexport\s/u.test(stripped), false, 'no export declarations')
-  assert.equal((stripped.match(/__ModuleLoader__\.load\(/g) ?? []).length, 1)
-  assert.equal((stripped.match(/\bload\(/g) ?? []).length, 1, 'the loader is the only `load(` call')
 })
 
 test('the browser routes agree with the Host path constants', () => {

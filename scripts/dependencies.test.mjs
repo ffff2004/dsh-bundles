@@ -61,6 +61,15 @@ test('real CLIs accept ordinary owned deps, shared peer ranges and exact dev ver
   for (const tool of ['eslint', 'policy']) passes(root, tool)
 })
 
+test('nested agent worktrees cannot contribute bundles or ESLint inputs', t => {
+  const root = fixture(t)
+  const other = join(root, '.agents/worktrees/other/bundle-0')
+  mkdirSync(other, { recursive: true })
+  json(join(other, 'package.json'), base())
+  writeFileSync(join(other, 'index.js'), 'not valid JavaScript')
+  for (const tool of ['eslint', 'policy']) passes(root, tool)
+})
+
 for (const [title, source] of [
   ['bare static import', "import 'missing-package'"],
   ['multiline import', "import {\n missing\n} from 'missing-package/subpath'"],

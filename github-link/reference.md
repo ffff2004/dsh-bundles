@@ -1,0 +1,13 @@
+# github-link 维护参考
+
+按 [README 兼容性](README.md#兼容性) 的实现与单测基准核对：DSH tag `dsh-v0.2.2-rc.3`，commit `38a6a5c965aa99ab525161efb7cc5cf1fe62fced`。
+
+## 从会话定位工作区
+
+`packages/client/ui-conversation/src/client/contract/slots.ts` 声明 `conversation.session.header.utilities`，`packages/client/ui-conversation/src/client/skeleton/ConversationSession.tsx` 渲染该插槽。[client.js](client.js) 的 `GithubLink` 用 `sessionId` 匹配 `useWorkspaces` 中的 `sessionIds`，只向 Host 传 `workspaceId`，不传本地路径。
+
+## Host 授权边界
+
+- `packages/client/connection/src/rpc-host.ts`：`registerFetchRoute` 注册精确路由，分发时拒绝非 owner。只有在此前提下，[index.js](index.js) 的 `respond` 才能用 `browserPeer.principal` 代表调用者。若上游放宽准入，须先改为取实际请求身份。
+- `packages/api/remote-access/src/index.ts`：`RemoteAccessService.decide` 对指定工作区检查 `github-link/links`，仅 `allow` 继续。
+- `packages/workspace/workspace/src/index.ts`：`WorkspaceRegistry.get` 解析工作区。交给 [remotes.js](remotes.js) 的 `readGithubLinks` 的目录来自注册记录的 `path`，不能改用进程当前目录。

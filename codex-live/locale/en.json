@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "OpenAI Codex (live)",
+    "description": "Adds a `codex-live` provider whose models follow the local codex CLI catalog (~/.codex/models_cache.json) and whose requests carry the codex CLI's own ChatGPT token (~/.codex/auth.json), plus a Codex quota settings page (plan, usage windows, reset credits) backed by two `/api` routes."
+  }
+}

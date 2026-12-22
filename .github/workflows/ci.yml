@@ -79,10 +79,7 @@ jobs:
           node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm test:lint
-      - run: pnpm test:release
-      - run: pnpm -r test
+      - run: pnpm check
 
   market:
     needs: preflight

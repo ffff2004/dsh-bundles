@@ -1,4 +1,5 @@
 node_modules/
+/.agents/worktrees/
 
 # Plugin market generator checkout, cache, and published output.
 /.dsh-source/

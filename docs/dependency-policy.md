@@ -25,7 +25,8 @@
 统一入口为根 `pnpm lint`，只读、不自动修复：
 
 1. [ESLint 配置](<../eslint.config.mjs>)：按每个 bundle 自己的 manifest 配置现成 `no-extraneous-dependencies`；适配局部 `require` 遮蔽，并复用语义检查器的测试位置分类。补充声明检查，防止现成规则因包尚未安装/无法解析而漏报，禁止根依赖或生产 dev-only 兜底。
-2. [薄语义检查器](<../scripts/check-dependencies.mjs>)：有效 engines 范围、显式共享实例分类、peer/dev 配对、精确 dev 与满足关系、unused peer/宿主契约例外、发现保护及禁止 `@deepseek-ai/dsh` peer。使用 ESLint 的 AST/scopes 收集源码 import，不自行解析 JavaScript。
+2. [语义检查器](<../scripts/check-dependencies.mjs>)：有效 engines 范围、显式共享实例分类、peer/dev 配对、精确 dev 与满足关系、unused peer/宿主契约例外、发现保护及禁止 `@deepseek-ai/dsh` peer。使用 ESLint 的 AST/scopes 收集源码 import，不自行解析 JavaScript。浏览器注册与平台 loader 另见 [client 约束](<client-bundle-constraints.md>)。
+3. [独立安装检查](<../scripts/check-bundles.mjs>)：核对 manifest 与实际目录、测试入口及默认可发现的 JS 测试文件、README、patch 路径与 YAML 序列、声明的 exports 及 patch 内可静态识别的本包插件名。检查生产源码中相对引用的目标存在且不越出包目录；声明 `files` 时，必要文件需被正向列表覆盖。
 
 [策略定义](<../scripts/dependency-policy.mjs>) 是分类和例外的单一来源。schemastery 属于无状态自有依赖，不因 `@deepseek-ai/` scope 被升级为 peer。
 
@@ -36,17 +37,13 @@
 - 检查 bundle 下全部 `.js` / `.mjs` / `.cjs`，包括裸 import、跨行 import、named/star re-export、字面量动态 `import('pkg/subpath')`，以及未被局部绑定遮蔽的 `require('pkg')`。scoped/unscoped 子路径归一化到包名；Node builtins、相对路径、URL、`#imports` 和包自引用不视为外部 npm 依赖。
 - 仅 bundle 根 `test/`、`tests/`、`__tests__/`（含其中子目录）及根 `*.test.js/mjs/cjs` 可使用 devDependencies。其它位置（包括 `src/tests/`、`src/__tests__/`、`src/*.test.*` 与非测试名自检脚本）按生产源码处理。现成 ESLint 规则、声明补洞与语义 import collector 共用 `isTestFile` 分类，不各自维护 glob。peer 使用量只计生产 import；仅测试的宿主模块保持 dev-only。
 - 浏览器 `factory(require)` 的局部 loader 不是 Node require。现有 client 中的 React 由宿主 ModuleLoader 提供，不因此追加 npm runtime peer。
-- 非字面量动态加载、`createRequire`/`require.resolve` 的别名或包装、模板字面量、YAML 内嵌 JavaScript、客户端 loader/服务名注入不做依赖推导；修改这些加载路径时需人工核查。检查不验证 exports 子路径存在性、相对文件可达性、传递依赖或打包产物，也不分析 TypeScript/JSX。
+- 非字面量动态加载、`createRequire`/`require.resolve` 的别名或包装、模板字面量、YAML 内嵌 JavaScript、客户端 loader/服务名注入不做依赖推导；修改这些加载路径时需人工核查。不分析 TypeScript/JSX。
+
+## 独立安装仍需人工核对
+
+- 只支持本仓库使用的直接导出和单星号映射，patch 检查不执行 `!!js`、不模拟宿主装配。涉及动态加载、资源路径、外部插件或其他包的子路径时，核对实际解析与宿主服务。
+- `files` 检查按文件、目录与 glob 白名单核对，不求值 ignore 规则、生成步骤或最终安装产物。变更分发方式时验证真实安装；市场 Git 子目录与 npm tarball 不是同一种产物。测试文件可发现不代表行为覆盖充分。
 
 ## 验证
 
-```bash
-pnpm install --frozen-lockfile
-pnpm lint
-pnpm test:lint
-pnpm -r test
-```
-
-各 bundle 的 `test` script 统一为 `node --test`，按 Node 默认发现运行测试文件；现有测试位置保持不变。两个 preview bundle 的[下载路由测试](<../preview-download/contract.test.mjs>)与[客户端契约测试](<../preview-path/contract.test.mjs>)均注册显式 `node:test` 场景组，保留原自检的逐标签聚合断言；浏览器 mock 在测试结束时还原，下载临时文件在 finally 中清理。
-
-`pnpm test:lint` 通过真实 ESLint 和语义 CLI 运行临时正反例，覆盖缺声明、根兜底、dev-only、共享实例字段/配对/版本、unused peer 与契约例外、新 bundle 发现、prerelease 满足关系和各 bundle 独立选用依赖版本。`pnpm -r test` 不执行根检查器测试，CI 显式运行以上全部 gates，并另行执行 `pnpm test:release`；CI 使用 Node 24，本地实施验证使用 Node 26。市场 PR job 读取远端 refs，不能代替本地工作树检查；版本与发布测试边界见[发布说明](<plugin-market-publishing.md>)。
+完整验证见 [AGENTS.md](<../AGENTS.md>)。`pnpm test:lint` 用临时仓库验证检查器的公开行为。市场 PR job 读取远端 refs，不能代替本地工作树检查；版本与发布测试边界见[发布说明](<plugin-market-publishing.md>)。

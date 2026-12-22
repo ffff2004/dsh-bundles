@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { Linter } from 'eslint'
 import semver from 'semver'
+import { checkClientManifest } from './client-policy.mjs'
 import {
   discoverBundles, importVisitors, isTestFile, ownedPackages, packageName,
   sharedPackages, sourceFiles, unusedPeerContracts,
@@ -19,6 +20,7 @@ try {
   for (const bundle of bundles) {
     const { manifest: pkg } = bundle
     const fail = message => errors.push(`${bundle.path}/package.json: ${message}`)
+    checkClientManifest(bundle, fail)
     const deps = pkg.dependencies ?? {}
     const peers = pkg.peerDependencies ?? {}
     const dev = pkg.devDependencies ?? {}

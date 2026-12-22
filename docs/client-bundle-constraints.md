@@ -6,12 +6,20 @@
 
 两个文件各写一个 `const NS`，拼起来就是 `Uncaught SyntaxError: Identifier 'NS' has already been declared`。
 
-## 规则
+## `pnpm lint` 自动检查
 
-1. **顶层不做任何声明。** 唯一允许的顶层语句是 `window.__ModuleLoader__.load({ id, factory })`；整段主体包进 IIFE（`;(function () { … })()`），`const` / `let` / `var` / `function` / `class` 全部进函数作用域。
-2. **只 `require` 平台模块表里的 specifier。** 以 DSH 源码 `packages/client/web/src/platform.ts` 的 `PLATFORM_MODULES` 为准；例如 `react`、`@deepseek-ai/dsh-client-ui-primitives`。本仓库的 client 只使用这张表；其它 specifier 会报 `client-modules: require("…") missed the module table`。
-3. **manifest 三件事齐备。** `exports["./client"]` 指向浏览器产物、`dsh.client.platform` 为 `"web"`、`load({ id })` 的 `id` 等于包名；缺 `./client` 会直接失败。
-4. **browser half 的形态。** factory 返回 `{ inject, apply }`；样式随组件渲染 `<style>`，或用 `ctx.effect` 注入并清理；插槽用 `ctx.slots.inject` 注册，不要直接读别的插件的 DOM/样式。
+[依赖检查 CLI](<../scripts/check-dependencies.mjs>) 检查 manifest，ESLint 检查 bundle 根 `client.js` 的语法树与作用域；两者共用[浏览器策略](<../scripts/client-policy.mjs>)。
+
+1. **文件和声明成套出现。** 根 `client.js`、`exports["./client"]: "./client.js"`、`dsh.client.platform: "web"` 缺一不可；纯 Host bundle 三者都不需要。
+2. **共享顶层只放一次注册或一个立即执行函数（IIFE）。** 可直接写 `window.__ModuleLoader__.load({ id: '完整包名', factory(require) { … } })`；若有共享常量或辅助函数，把它们和注册一起放进 `;(function () { … })()`。允许空语句；IIFE 同步、无参，注册直接写在函数体内，不放进条件分支或回调。
+3. **注册可静态核对。** `load` 只接收一个对象字面量，不用展开、计算键或访问器。`id` 是等于包名的字符串字面量，`factory` 是内联同步函数，签名为 `factory()` 或 `factory(require)`；两项都只写一次。
+4. **只直接调用 factory 的平台 loader。** `require` 只接收一个字符串字面量，不接受变量、模板、别名或转交给其他函数。仓库白名单是宿主平台模块表的子集，目前只有 `react`、`@deepseek-ai/dsh-client-ui-primitives`，不是 npm 依赖。禁止 `import`（含动态加载与 `import.meta`）、`export` 和 CommonJS 全局 `module`、`exports`、`require`。
+
+## 人工核对
+
+- 增加白名单前，对照目标 DSH 的 `PLATFORM_MODULES` 核实可用性和接口，更新策略与[行为测试](<../scripts/client-policy.test.mjs>)。模块不在宿主表里会报 `client-modules: require("…") missed the module table`。
+- 静态检查不执行脚本，不证明控制流一定能完成注册，也不追踪反射或运行时构造的访问。用行为测试和目标宿主确认注册及激活，核对 factory 返回的 `{ inject, apply }` 和实际注入需求。
+- 样式随组件渲染 `<style>`，或用 `ctx.effect` 注入并清理；插槽用 `ctx.slots.inject` 注册，不要直接读别的插件的 DOM/样式。
 
 ## 症状
 

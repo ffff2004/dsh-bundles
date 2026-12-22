@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Editable preview path",
+    "title": "[Deprecated] Editable preview path",
     "description": "Turns the document preview's and file tree's path rows into editors, and adds a directory page that opens any typed path in place."
   }
 }

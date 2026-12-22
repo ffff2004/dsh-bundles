@@ -7,6 +7,8 @@
 - [background-wait-guidance](<../background-wait-guidance/README.md>)
 - [zotero-select](<../zotero-select/README.md>)
 - [shell-timeout-guidance](<../shell-timeout-guidance/README.md>)
+- [preview-download](<../preview-download/README.md>)
+- [preview-path](<../preview-path/README.md>)
 
 这些 bundle 仍会出现在插件市场，历史版本仍可安装。市场条目和已安装列表中的标题以 `【已弃用】` / `[Deprecated]` 开头；标题前缀只随新版本发布进入市场和已安装副本，旧版本仍显示旧标题，也不会收到运行时警告。
 

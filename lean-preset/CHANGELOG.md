@@ -1,5 +1,15 @@
 # @ffff2004-dsh-packages/lean-preset
 
+## 3.0.0
+
+### Major Changes
+
+- e71d1dd: 三个 Lean 预设仅使用 persona 前缀作为系统提示。`lean-ptc` 另在前缀中保留官方 PTC 指导和动态 SDK 声明。如需恢复标准拼装，将 `persona.config.complete` 改为 `false`；`lean-ptc` 还需移除 `{{lean_ptc}}` 和 `ptc-prompt` 插件，避免重复注入。
+
+### Minor Changes
+
+- d96c3b4: 三个 Lean 预设均挂载 Office 工具，加载 `office` Skill 后可渲染、转换文档和重算电子表格。
+
 ## 2.1.0
 
 ### Minor Changes

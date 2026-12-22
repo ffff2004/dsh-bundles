@@ -1,0 +1,9 @@
+status: active
+dsh:
+  reference:
+    tag: dsh-v0.2.1-rc.3
+    commit: 1f81c047fc48fa190a683e469daa699857e9afe8
+  verified:
+    - 0.2.1-rc.2
+    - 0.2.1-rc.3
+    - 0.2.2-rc.3

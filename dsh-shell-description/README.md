@@ -14,7 +14,11 @@ Host 挂载的 Cordis bundle，适配 DSH 的一次性 `bash` / `pwsh`。
 
 ## 兼容性
 
-实现和单元测试面向 `0.2.1-rc.3`，已在 `0.2.1-rc.2` , `0.2.1-rc.3`, `0.2.2-rc.3` 上实测可用。
+<!-- sync:compatibility -->
+
+实现和单元测试面向 DSH `0.2.1-rc.3`。已在 `0.2.1-rc.2`、`0.2.1-rc.3`、`0.2.2-rc.3` 上实测可用。
+
+<!-- /sync:compatibility -->
 
 ## 限制
 

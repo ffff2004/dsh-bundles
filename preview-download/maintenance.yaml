@@ -1,0 +1,6 @@
+status: deprecated
+deprecation:
+  lastVerifiedDsh: 0.2.2-rc.5
+  replacement:
+    name: DSH-better-sidebar
+    url: https://github.com/omdsh-dev/DSH-better-sidebar

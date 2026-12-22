@@ -1,6 +1,10 @@
 # shell-description 维护参考
 
+<!-- sync:reference -->
+
 按 [README 兼容性](README.md#兼容性) 的实现与单测基准核对：DSH tag `dsh-v0.2.1-rc.3`，commit `1f81c047fc48fa190a683e469daa699857e9afe8`。
+
+<!-- /sync:reference -->
 
 ## 参数与执行
 

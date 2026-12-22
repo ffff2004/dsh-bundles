@@ -5,9 +5,10 @@
   "packageManager": "pnpm@11.25.0",
   "scripts": {
     "check": "pnpm lint && pnpm test:lint && pnpm test:release && pnpm -r test",
-    "lint": "eslint . && node scripts/check-markdown-links.mjs && node scripts/check-market-scope.mjs && node scripts/check-dependencies.mjs && node scripts/check-bundles.mjs",
+    "lint": "eslint . && node scripts/check-markdown-links.mjs && node scripts/check-market-scope.mjs && node scripts/check-dependencies.mjs && node scripts/check-bundles.mjs && node scripts/check-documentation.mjs",
+    "sync:docs": "node scripts/check-documentation.mjs --write",
     "lint:links": "node scripts/check-markdown-links.mjs",
-    "test:lint": "node --test scripts/dependencies.test.mjs scripts/bundle-scope.test.mjs scripts/check-markdown-links.test.mjs scripts/client-policy.test.mjs scripts/bundles.test.mjs",
+    "test:lint": "node --test scripts/dependencies.test.mjs scripts/bundle-scope.test.mjs scripts/check-markdown-links.test.mjs scripts/client-policy.test.mjs scripts/bundles.test.mjs scripts/maintenance.test.mjs scripts/documentation.test.mjs",
     "test:release": "node --test scripts/release*.test.mjs scripts/market*.test.mjs",
     "changeset": "changeset",
     "version-packages": "changeset version && pnpm install --lockfile-only"

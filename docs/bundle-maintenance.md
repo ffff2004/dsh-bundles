@@ -2,7 +2,22 @@
 
 每个包在自己的目录中维护事实。包名、加载范围和依赖仍由 `package.json` 声明，不在维护记录中重复。
 
-## 新增与更新
+## 新建 bundle
+
+在工作树根目录运行 `pnpm new:bundle` 交互创建，或用 `pnpm new:bundle --help` 查看非交互参数。例如：
+
+```bash
+pnpm new:bundle example --dir example-source --client \
+  --tag dsh-v0.2.2-rc.5 --engines '>=0.2.2-rc.5 <0.3.0-0' \
+  --zh-title '示例' --zh-description '在会话里显示当前工作区。' \
+  --en-title 'Example' --en-description 'Show the current workspace in the conversation.'
+```
+
+默认目录名与短包名相同，省略 `--client` 只生成 Host 入口。命令从 `~/repos/deepseek-harness`（可用 `--dsh-repo` 指定）解析本地 tag 的 commit，不联网。已有目录或重名包不会被覆盖。
+
+脚手架生成初始版本 `0.0.0`、空实测记录、入口、patch、locale、测试和文档，并执行文档同步。它不安装依赖或创建 changeset。实现功能后补齐行为测试、用户说明和基准源码依据，运行 `pnpm install` 更新共享锁文件，再运行 `pnpm check`；发布前按 [Changesets 约定](<../.changeset/README.md>) 声明首次升级。
+
+## 更新维护记录
 
 1. 建立 `maintenance.yaml`。维护中示例：[github-link](<../github-link/maintenance.yaml>)。`status: active` 时，`dsh.reference.tag`（`dsh-v<版本>`）就是实现与单元测试基准；`commit` 是该 tag 对应的完整 DSH 源码 SHA。`dsh.verified` 只列实际运行验证过的 DSH 版本，没有记录写 `[]`。升级基准不自动增加实测记录。
 2. 在 `locale/zh.json` 的 `meta.description` 写面向用户的单行纯文本简介，不使用 Markdown 或表格分隔符。用 `exports["./locale/*.json"]` 导出语言文件。[市场生成器](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/apps/plugin-market-generator/src/metadata.ts) 通过 `locale/en.json` 定位语言目录，英文简介由该文件或 `package.json` 的 `description` 提供。修改市场文案时按 [Changesets 约定](<../.changeset/README.md>) 提交变更说明。

@@ -89,7 +89,11 @@ test('active DSH development pins follow the bundle reference even within a wide
   assert.equal(read().size, 1)
   for (const pin of ['1.2.3-rc.0', '1.2.3', `^${baseline}`]) {
     manifest.devDependencies['@deepseek-ai/dsh-agent'] = pin
-    assert.throws(read, /package\.json.*@deepseek-ai\/dsh-agent.*dsh-v1\.2\.3-rc\.1/u)
+    assert.throws(read, error => {
+      assert.match(error.message, new RegExp(`package\\.json: devDependencies\\.@deepseek-ai/dsh-agent: expected ${baseline} from dsh-v${baseline}, got `, 'u'))
+      assert.ok(error.message.endsWith(`got ${pin}`))
+      return true
+    })
   }
   const old = fixture(t, deprecated)
   old.manifest.devDependencies = { '@deepseek-ai/dsh-agent': '1.1.0' }

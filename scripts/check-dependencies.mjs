@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import semver from 'semver'
 import { parse } from 'yaml'
+import { at, check } from './dsh-baseline.mjs'
 import { readPolicy } from './dsh-policy.mjs'
 import { checkSections, hostImports } from './host-imports.mjs'
 import { checkClientManifest } from './client-policy.mjs'
@@ -24,8 +25,14 @@ try {
     const deps = pkg.dependencies ?? {}
     const peers = pkg.peerDependencies ?? {}
     const dev = pkg.devDependencies ?? {}
-    const data = parse(readFileSync(join(bundle.dir, 'maintenance.yaml'), 'utf8'))
-    const policy = data.status === 'deprecated' ? null : readPolicy(root, data.dsh.reference)
+    const file = join(bundle.dir, 'maintenance.yaml')
+    const policy = at(file, () => {
+      const data = parse(readFileSync(file, 'utf8'))
+      if (data?.status === 'deprecated') return null
+      check(data?.status === 'active', 'status must be active or deprecated')
+      check(data.dsh?.reference?.tag && data.dsh.reference.commit, 'missing dsh.reference tag or commit')
+      return readPolicy(root, data.dsh.reference)
+    })
     const uses = hostImports(bundle, policy, message => errors.push(`${bundle.path}/${message}`))
     files += uses.files
     if (!policy) uses.shared = legacySharedPackages

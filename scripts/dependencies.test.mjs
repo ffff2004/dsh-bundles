@@ -56,3 +56,14 @@ test('root tooling cannot become a market bundle; repository discovery excludes 
   json(join(root, 'package.json'), { ...tooling, dsh: { bundle: {} } })
   rejects(root, 'policy', /market discovery would select only the root/u)
 })
+
+test('dependency checks identify malformed maintenance records and retain deprecated package rules', t => {
+  const root = fixture(t, [base()], ["import '@deepseek-ai/dsh-llm'"])
+  const file = join(root, 'bundle-0/maintenance.yaml')
+  json(file, { status: 'active' })
+  rejects(root, 'policy', /maintenance.yaml: missing dsh.reference/u)
+  json(file, { status: 'deprecated', deprecation: { lastVerifiedDsh: '1.2.0', replacement: null } })
+  passes(root, 'policy')
+  writeFileSync(join(root, 'bundle-0/index.js'), "import '@deepseek-ai/dsh-unknown'")
+  rejects(root, 'policy', /dsh-unknown: classify explicitly/u)
+})

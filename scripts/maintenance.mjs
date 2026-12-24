@@ -30,12 +30,7 @@ function validate(data, manifest, tags, file) {
   fields(data, 'active', ['status', 'dsh'])
   fields(data.dsh, 'dsh', ['reference', 'verified'])
   const { reference, verified } = data.dsh
-  const baseline = validateReference(reference, range, tags, file)
-  for (const [name, pin] of Object.entries(manifest.devDependencies ?? {})) {
-    if (name.startsWith('@deepseek-ai/dsh-')) {
-      check(pin === baseline, `package.json devDependencies: ${name}@${pin} must match ${reference.tag} exactly`)
-    }
-  }
+  validateReference(reference, range, tags, file)
   check(Array.isArray(verified) && new Set(verified).size === verified.length, 'dsh.verified must be an array without duplicates')
   for (const v of verified) historical(v, 'dsh.verified')
 }
@@ -124,6 +119,17 @@ export function readMaintenance(bundles, tags = new Map()) {
       validate(value, manifest, tags, file)
       return value
     })
+    if (data.status === 'active') {
+      const { tag } = data.dsh.reference
+      const expected = tag.slice('dsh-v'.length)
+      at(join(dir, 'package.json'), () => {
+        for (const [name, pin] of Object.entries(manifest.devDependencies ?? {})) {
+          if (name.startsWith('@deepseek-ai/dsh-')) {
+            check(pin === expected, `devDependencies.${name}: expected ${expected} from ${tag}, got ${pin}`)
+          }
+        }
+      })
+    }
     checkTitles(bundle, data.status === 'deprecated')
     const readme = join(dir, 'README.md')
     at(readme, () => checkReadme(readFileSync(readme, 'utf8'), data))

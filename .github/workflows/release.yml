@@ -33,11 +33,9 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: pnpm/action-setup@v6
-        with:
-          version: 11.25.0
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version-file: package.json
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Identify only this commit's consumed changesets and version upgrades
@@ -72,11 +70,9 @@ jobs:
           ref: main
           fetch-depth: 0
       - uses: pnpm/action-setup@v6
-        with:
-          version: 11.25.0
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version-file: package.json
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
       # changesets/action resets to github.context.sha, ignoring checkout's HEAD.
@@ -146,11 +142,9 @@ jobs:
           ref: main
           fetch-depth: 0
       - uses: pnpm/action-setup@v6
-        with:
-          version: 11.25.0
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version-file: package.json
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Validate every tag, then atomically push only this release's tags

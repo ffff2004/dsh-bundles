@@ -78,6 +78,28 @@ test('same tag must identify the same commit across bundles', t => {
   assert.throws(read, /maintenance\.yaml.*dsh-v1\.2\.3-rc\.1/u)
 })
 
+test('active DSH development pins follow the bundle reference even within a wider engines range', t => {
+  const { read, manifest } = fixture(t)
+  manifest.devDependencies = {
+    '@deepseek-ai/dsh-tools': baseline,
+    '@deepseek-ai/dsh-agent': baseline,
+    '@deepseek-ai/cordis': '4.0.5',
+    '@deepseek-ai/schemastery': '3.18.5',
+  }
+  assert.equal(read().size, 1)
+  for (const pin of ['1.2.3-rc.0', '1.2.3', `^${baseline}`]) {
+    manifest.devDependencies['@deepseek-ai/dsh-agent'] = pin
+    assert.throws(read, error => {
+      assert.match(error.message, new RegExp(`package\\.json: devDependencies\\.@deepseek-ai/dsh-agent: expected ${baseline} from dsh-v${baseline}, got `, 'u'))
+      assert.ok(error.message.endsWith(`got ${pin}`))
+      return true
+    })
+  }
+  const old = fixture(t, deprecated)
+  old.manifest.devDependencies = { '@deepseek-ai/dsh-agent': '1.1.0' }
+  assert.equal(old.read().size, 1)
+})
+
 test('historical version outside engines warns; reference outside engines fails', t => {
   const data = { ...active, dsh: { reference, verified: ['1.0.0'] } }
   const { read, manifest } = fixture(t, data)

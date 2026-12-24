@@ -1,0 +1,49 @@
+{
+  "tag": "dsh-v0.2.1-rc.3",
+  "commit": "1f81c047fc48fa190a683e469daa699857e9afe8",
+  "duplicateSafePackages": [
+    "@deepseek-ai/dsh-brand",
+    "@deepseek-ai/dsh-lazy-require",
+    "@deepseek-ai/dsh-typert-protocol",
+    "@deepseek-ai/dsh-util-code-language",
+    "@deepseek-ai/dsh-util-crypto",
+    "@deepseek-ai/dsh-util-values"
+  ],
+  "safeHostDependencyExports": {
+    "@deepseek-ai/dsh-credentials": [
+      "credentialKey"
+    ],
+    "@deepseek-ai/dsh-deque": [
+      "Deque"
+    ],
+    "@deepseek-ai/dsh-llm": [
+      "callConfigEquals"
+    ],
+    "@deepseek-ai/dsh-session-format": [
+      "sessionFormatLogFilename"
+    ],
+    "@deepseek-ai/dsh-timeout": [
+      "MAX_TIMER_DELAY_MS"
+    ],
+    "@deepseek-ai/schemastery": [
+      "default"
+    ]
+  },
+  "peerRequiredHostExports": {
+    "@deepseek-ai/dsh-experimental-translator": [
+      "TranslationError"
+    ],
+    "@deepseek-ai/dsh-scope": [
+      "carrierKeyOf",
+      "createScope",
+      "scopeOf",
+      "scopeTarget"
+    ],
+    "@deepseek-ai/dsh-session": [
+      "SESSION_FORMAT_VERSION"
+    ],
+    "@deepseek-ai/dsh-session-persistence": [
+      "SessionPersistenceNotFoundError"
+    ]
+  }
+}

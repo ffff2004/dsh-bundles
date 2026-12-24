@@ -71,12 +71,19 @@ jobs:
           ref: ${{ needs.preflight.outputs.checkout-ref }}
           fetch-depth: 0
           persist-credentials: false
+      # Older release commits predate engines.node. Keep their checkout untouched.
+      - name: Resolve Node manifest for release retries
+        if: inputs.release-ref != ''
+        id: retry
+        run: |
+          if ! node -e "process.exit(require('./package.json').engines?.node ? 0 : 1)"; then
+            git show "$GITHUB_SHA:package.json" > "$RUNNER_TEMP/package.json"
+            echo "manifest=$RUNNER_TEMP/package.json" >> "$GITHUB_OUTPUT"
+          fi
       - uses: pnpm/action-setup@v6
-        with:
-          version: 11.25.0
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version-file: ${{ steps.retry.outputs.manifest || 'package.json' }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
@@ -104,7 +111,7 @@ jobs:
           run_install: false
       - uses: actions/setup-node@v7
         with:
-          node-version: '24'
+          node-version-file: .dsh-source/package.json
           cache: pnpm
           cache-dependency-path: .dsh-source/pnpm-lock.yaml
       - name: Install generator dependencies only

@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
+import { fixtureReference, writePolicy } from './baseline-fixture.mjs'
 
 const repo = dirname(import.meta.dirname)
 const registration = (body = '') => `window.__ModuleLoader__.load({ id: 'NAME', factory(require) { ${body} } })`
@@ -16,10 +17,13 @@ function workspace(t) {
     rmSync(root, { recursive: true, force: true })
   })
   writeFileSync(join(root, 'package.json'), '{"name":"tooling","private":true}')
+  writePolicy(root)
+  writeFileSync(join(root, 'dsh.yaml'), JSON.stringify({ reference: fixtureReference }))
   writeFileSync(join(root, 'pnpm-workspace.yaml'), "packages: ['*']\n")
   function add(folder, source, edit = () => {}) {
     const dir = join(root, folder)
     mkdirSync(dir)
+    writeFileSync(join(dir, 'maintenance.yaml'), JSON.stringify({ status: 'active', dsh: { reference: fixtureReference } }))
     const name = `@ffff2004-dsh-packages/${folder}`
     const manifest = {
       name, version: '1.0.0', engines: { dsh: '^1.0.0' },

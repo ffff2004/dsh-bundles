@@ -130,3 +130,17 @@ test('review notes accept formatted text and soft wraps but reject punctuation a
   write(file, review.replace('已核对。', '…？？'))
   assert.match(run(1), /describe the review/u)
 })
+
+test('review notes may continue in later blocks and preserve history below the newest entry', t => {
+  const { read, write, run } = fixture(t)
+  run(0, '--write')
+  const file = 'docs/client-bundle-constraints.md'
+  const review = read(file)
+  const old = '- `dsh-v0.1.0` @ `' + 'b'.repeat(40) + '`：旧记录。\n'
+  write(file, review.replace('：已核对。', '：\n\n  补充说明在第二段。') + old)
+  run(0)
+  write(file, review.replace('已核对。', '') + old)
+  assert.match(run(1), /describe the review/u)
+  write(file, review.replace('\n- `', '\n' + old + '- `'))
+  assert.match(run(1), /client-bundle-constraints/u)
+})

@@ -64,19 +64,22 @@ function checkReview(file, { tag, commit }) {
   const { children } = markdown.parse(readFileSync(file, 'utf8'))
   const start = children.findIndex(node => node.type === 'heading' && node.depth === 2
     && node.children.length === 1 && node.children[0].value === '核对记录')
+  if (start < 0) throw new Error(`${file}: missing ## 核对记录`)
   const first = children.slice(start + 1).find(node => node.type === 'list' || node.type === 'heading')
-  const row = first?.type === 'list' && first.children[0].children[0]
-  const [name, separator, sha, ...notes] = row?.children ?? []
-  if (start < 0 || !row) throw new Error(`${file}: missing 核对记录 list`)
+  const item = first?.type === 'list' && first.children[0]
+  const row = item && item.children[0]
+  if (!row) throw new Error(`${file}: missing 核对记录 list`)
+  const [name, separator, sha, ...notes] = row.children
+  const template = '- `' + tag + '` @ `' + commit + '`：说明'
   if (name?.type !== 'inlineCode' || name.value !== tag || separator?.value?.trim() !== '@'
     || sha?.type !== 'inlineCode' || sha.value !== commit) {
-    throw new Error(`${file}: review ${tag} @ ${commit} and update the first 核对记录 entry manually`)
+    throw new Error(`${file}: first 核对记录 entry must be ${template}; update it manually`)
   }
   function visible(node) {
     if (node.type === 'text' || node.type === 'inlineCode') return node.value
     return node.children?.map(visible).join('') ?? ''
   }
-  if (!/[\p{L}\p{N}]/u.test(notes.map(visible).join(''))) {
+  if (!/[\p{L}\p{N}]/u.test([...notes, ...item.children.slice(1)].map(visible).join(''))) {
     throw new Error(`${file}: describe the review in the first 核对记录 entry`)
   }
 }

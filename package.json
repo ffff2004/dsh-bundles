@@ -12,7 +12,7 @@
     "sync:docs": "node scripts/check-documentation.mjs --write",
     "new:bundle": "node scripts/new-bundle.mjs",
     "lint:links": "node scripts/check-markdown-links.mjs",
-    "test:lint": "node --test scripts/check-dsh*.test.mjs scripts/dependencies*.test.mjs scripts/bundle-scope.test.mjs scripts/check-markdown-links.test.mjs scripts/client-policy.test.mjs scripts/bundles.test.mjs scripts/maintenance.test.mjs scripts/documentation.test.mjs scripts/new-bundle.test.mjs",
+    "test:lint": "node --test scripts/check.test.mjs scripts/check-dsh*.test.mjs scripts/dependencies*.test.mjs scripts/bundle-scope.test.mjs scripts/check-markdown-links.test.mjs scripts/client-policy.test.mjs scripts/bundles.test.mjs scripts/maintenance.test.mjs scripts/documentation.test.mjs scripts/new-bundle.test.mjs",
     "test:release": "node --test scripts/release*.test.mjs scripts/market*.test.mjs",
     "test:bundles": "pnpm -r test",
     "changeset": "changeset",

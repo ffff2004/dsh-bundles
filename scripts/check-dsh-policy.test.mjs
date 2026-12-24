@@ -36,3 +36,17 @@ test('sync rejects executable policy fields before updating any snapshots', t =>
   assert.throws(sync, /expected policy array literal/u)
   assert.equal(readFileSync(join(cwd, file), 'utf8'), 'preserve')
 })
+
+test('snapshots reject blank names and non-host specifiers', t => {
+  const { run, write, cwd, old } = fixture(t)
+  const file = 'scripts/dsh-policies/' + old.tag + '.json'
+  const original = JSON.parse(readFileSync(join(cwd, file), 'utf8'))
+  for (const [patch, pattern] of [
+    [{ duplicateSafePackages: ['   '] }, /expected unique policy strings/u],
+    [{ safeHostDependencyExports: { '': ['x'] } }, /invalid policy specifier/u],
+    [{ peerRequiredHostExports: { lodash: ['x'] } }, /invalid policy specifier/u],
+  ]) {
+    write(file, { ...original, ...patch })
+    assert.match(run(1), pattern)
+  }
+})

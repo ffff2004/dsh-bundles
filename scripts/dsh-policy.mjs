@@ -18,7 +18,7 @@ function validate(data, { tag, commit }) {
   fields(data, 'policy', ['tag', 'commit', ...keys])
   check(data.tag === tag && data.commit === commit, 'snapshot reference mismatch')
   function strings(values) {
-    check(Array.isArray(values) && values.every(v => typeof v === 'string' && v.length)
+    check(Array.isArray(values) && values.every(v => typeof v === 'string' && v === v.trim() && v.length)
       && new Set(values).size === values.length, 'expected unique policy strings')
   }
   strings(data.duplicateSafePackages)
@@ -26,6 +26,7 @@ function validate(data, { tag, commit }) {
     const table = data[key]
     check(table && typeof table === 'object' && !Array.isArray(table), 'invalid ' + key)
     for (const [spec, names] of Object.entries(table)) {
+      check(spec.startsWith('@deepseek-ai/') && spec === spec.trim(), 'invalid policy specifier: ' + JSON.stringify(spec))
       strings(names)
       check(!data.duplicateSafePackages.includes(packageName(spec)), 'redundant classification: ' + spec)
       if (key === 'peerRequiredHostExports') {

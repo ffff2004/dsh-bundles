@@ -78,4 +78,4 @@ function policyErrors(root) {
   return i => result.output.split('\n').filter(line => line.startsWith(`bundle-${i}/`)).join('\n')
 }
 
-export { base, baseline, fixture, json, passes, rejects, eslintErrors, packages, policyErrors }
+export { base, baseline, fixture, json, passes, rejects, eslintErrors, packages, policyErrors, run }

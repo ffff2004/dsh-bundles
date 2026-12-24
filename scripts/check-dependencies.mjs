@@ -35,7 +35,10 @@ try {
     })
     const uses = hostImports(bundle, policy, message => errors.push(`${bundle.path}/${message}`))
     files += uses.files
-    if (!policy) uses.shared = legacySharedPackages
+    if (!policy) {
+      uses.shared = legacySharedPackages
+      uses.knownShared = legacySharedPackages
+    }
     const { runtimeImports, shared, owned } = uses
     checkSections(pkg, uses, fail)
     if (!validRange(pkg.engines?.dsh)) fail('engines.dsh must be a non-empty valid SemVer range')
@@ -56,7 +59,7 @@ try {
       }
     }
     for (const [name, range] of Object.entries(peers)) {
-      if (!shared.has(name)) fail(`${name}: peers must be explicitly classified shared-instance packages`)
+      if (!uses.knownShared.has(name)) fail(`${name}: peers must be explicitly classified shared-instance packages`)
       if (!validRange(range)) fail(`${name}: invalid peer range ${range}`)
       else if (!semver.valid(dev[name]) || !semver.satisfies(dev[name], range, options)) {
         fail(`${name}: exact dev ${dev[name]} does not satisfy peer ${range} (includePrerelease:true)`)

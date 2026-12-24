@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
-import { base, fixture, json, passes, rejects } from './dependency-fixture.mjs'
+import { base, fixture, json, passes, rejects, run } from './dependency-fixture.mjs'
 import { writePolicy } from './baseline-fixture.mjs'
 
 test('classification uses original export names, exact subpaths and peer precedence across files', t => {
@@ -65,4 +65,32 @@ test('source diagnostics identify the source file directly', t => {
 test('side effects and namespace imports cannot assume named export policy', t => {
   const root = fixture(t, [base()], ["import '@deepseek-ai/dsh-llm'\nimport * as llm from '@deepseek-ai/dsh-llm'"])
   rejects(root, 'policy', /llm#\(side effect\) unclassified[^]*llm#\* unclassified/u)
+})
+
+test('unclassified imports from a classified peer do not report missing peer classification', t => {
+  const root = fixture(t, [base()], ["import { missing } from '@deepseek-ai/dsh-llm'"])
+  const result = run(root, 'policy')
+  assert.equal(result.status, 1, result.output)
+  assert.match(result.output, /llm#missing unclassified/u)
+  assert.doesNotMatch(result.output, /peers must be explicitly classified/u)
+})
+
+test('owned exports cannot stay declared as peer or optional dependencies', t => {
+  const pkg = base()
+  pkg.dependencies['@deepseek-ai/dsh-llm'] = '*'
+  const root = fixture(t, [pkg], ["import { render } from '@deepseek-ai/dsh-llm'\n"])
+  rejects(root, 'policy', /safe runtime exports must not be in peerDependencies\/optionalDependencies/u)
+})
+
+test('injected shared peers still require exact dev dependencies', t => {
+  const pkg = base()
+  delete pkg.devDependencies['@deepseek-ai/dsh-llm']
+  const cwd = fixture(t, [pkg], [''])
+  const policy = new URL('./dependency-policy.mjs', import.meta.url)
+  const setup = `import { unusedPeerContracts } from '${policy}'
+    unusedPeerContracts['@ffff2004-dsh-packages/fixture'] = { '@deepseek-ai/dsh-llm': 'host injection' }`
+  const result = spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(setup),
+    join(import.meta.dirname, 'check-dependencies.mjs')], { cwd, encoding: 'utf8' })
+  assert.equal(result.status, 1, result.stderr)
+  assert.match(result.stderr, /shared-instance peer requires both peerDependencies \+ devDependencies/u)
 })

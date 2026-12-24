@@ -25,6 +25,7 @@ function exportNames(node) {
 export function hostImports(bundle, policy, fail) {
   const runtimeImports = new Set()
   const shared = new Set(['@deepseek-ai/cordis'])
+  const knownShared = new Set(['@deepseek-ai/cordis'])
   const owned = new Set()
   const linter = new Linter()
   const files = sourceFiles(bundle.dir)
@@ -61,28 +62,34 @@ export function hostImports(bundle, policy, fail) {
   if (policy) {
     for (const [spec, symbols] of [...Object.entries(policy.peerRequiredHostExports), ...Object.entries(localPeers)]) {
       const name = packageName(spec)
-      if (name in (bundle.manifest.peerDependencies ?? {}) && !runtimeImports.has(name)
-        && !policy.duplicateSafePackages.includes(name)
-        && symbols.some(symbol => !policy.safeHostDependencyExports[spec]?.includes(symbol))) shared.add(name)
+      if (!name || policy.duplicateSafePackages.includes(name)) continue
+      if (!symbols.some(symbol => !policy.safeHostDependencyExports[spec]?.includes(symbol))) continue
+      knownShared.add(name)
+      if (name in (bundle.manifest.peerDependencies ?? {}) && !runtimeImports.has(name)) shared.add(name)
     }
   }
   for (const name of shared) owned.delete(name)
-  return { runtimeImports, shared, owned, files: files.length }
+  return { runtimeImports, shared, knownShared, owned, files: files.length }
 }
 
 export function checkSections(pkg, { shared, owned, runtimeImports }, fail) {
   for (const name of owned) {
-    if (!(name in (pkg.dependencies ?? {})) || name in (pkg.peerDependencies ?? {}) || name in (pkg.optionalDependencies ?? {})) {
-      fail(`${name}: safe runtime exports belong in dependencies, not peerDependencies/optionalDependencies`)
+    if (!(name in (pkg.dependencies ?? {}))) {
+      fail(`${name}: safe runtime exports belong in dependencies`)
+    } else if (name in (pkg.peerDependencies ?? {}) || name in (pkg.optionalDependencies ?? {})) {
+      fail(`${name}: safe runtime exports must not be in peerDependencies/optionalDependencies`)
     }
   }
   for (const name of shared) {
-    if (name in (pkg.dependencies ?? {}) || name in (pkg.optionalDependencies ?? {})) {
+    const wrongSection = name in (pkg.dependencies ?? {}) || name in (pkg.optionalDependencies ?? {})
+    if (wrongSection) {
       fail(`${name}: shared-instance packages belong in peerDependencies + devDependencies, never dependencies/optionalDependencies`)
     }
-    if ((runtimeImports.has(name) || name in (pkg.peerDependencies ?? {}))
-      && (!(name in (pkg.peerDependencies ?? {})) || !(name in (pkg.devDependencies ?? {})))) {
-      fail(`${name}: runtime shared-instance use requires both peerDependencies + devDependencies`)
+    const peer = name in (pkg.peerDependencies ?? {})
+    const dev = name in (pkg.devDependencies ?? {})
+    if (!wrongSection && (runtimeImports.has(name) || peer) && (!peer || !dev)) {
+      const use = runtimeImports.has(name) ? 'runtime shared-instance use' : 'shared-instance peer'
+      fail(`${name}: ${use} requires both peerDependencies + devDependencies`)
     }
   }
 }

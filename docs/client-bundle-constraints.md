@@ -2,7 +2,7 @@
 
 本仓库里带 browser half 的 bundle（`client.js` + `package.json` 的 `dsh.client`）由宿主拼进同一张启动图：同一 combo 的源文件**首尾直接拼接**，没有 IIFE、函数包装或模块作用域；哪个 bundle 和谁同批由宿主切分决定，**不可预期**。一个文件顶层声明就会进入共享作用域；同名 `let` / `const` / `class` 会让整批脚本直接 `SyntaxError`，Host 日志也可能没有对应记录。
 
-适用范围：本仓库的 `client.js`，以及与它们可能同批的其它 client bundle。
+上述拼接行为适用于默认主执行环境（Main Realm）。实验性脚本隔离会将入口排除在该批次之外，iframe 中的 `window` 和 `document` 指向隔离页面。依赖主页 DOM 的功能需单独验证。
 
 两个文件各写一个 `const NS`，拼起来就是 `Uncaught SyntaxError: Identifier 'NS' has already been declared`。
 
@@ -25,8 +25,8 @@
 
 | 环节 | 表现 |
 |---|---|
-| 页面 | `web boot: … entries did not activate` + `import failed` |
-| Host 日志 | **没有**对应记录：解析阶段的 SyntaxError 不经过 `importError` 记录路径 |
+| 页面 | 只有可选入口激活失败时，控制台警告后继续启动。必需入口失败时抛错。验收时检查控制台和实际功能入口 |
+| Host 日志 | 可能缺少对应记录。解析阶段的 SyntaxError 不经过 `importError` 记录路径 |
 | 浏览器 DevTools | `SyntaxError: Identifier 'X' has already been declared`；`source:` 后就是 combo URL，可直接看出同批 bundle |
 
 ## 实现依据
@@ -44,5 +44,6 @@
 
 按新到旧记录实现依据所对应的 DSH 源码版本，不代表 bundle 的兼容范围；兼容范围见各 bundle 的 manifest/README。
 
+- `dsh-v0.4.0-alpha.1` @ `e018ed8b99eca2bef24dcd5299146e4e9ab002c4`：按源码核对默认拼接、脚本隔离、平台模块表和入口激活失败路径，未实机复测。
 - `dsh-v0.2.2-rc.5` @ `9c2670d3bce5275e0d1610272958121af87787bb`：按源码核对拼接、切分、平台模块表、注册与错误路径；未逐项实机复测。
 - `dsh-v0.2.1-rc.3` @ `1f81c047fc48fa190a683e469daa699857e9afe8`：初版记录为实测运行版本。

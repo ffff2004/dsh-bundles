@@ -6,15 +6,17 @@ import { createInterface } from 'node:readline/promises'
 import { parseArgs } from 'node:util'
 import semver from 'semver'
 import { stringify } from 'yaml'
+import { readBaseline } from './dsh-baseline.mjs'
 import { isMarketPackageName, MARKET_SCOPE } from './market-policy.mjs'
 
 const usage = `pnpm new:bundle                         交互创建
-pnpm new:bundle <短包名> --tag dsh-v<版本> --engines '<范围>' \\
+pnpm new:bundle <短包名> [--tag dsh-v<版本>] [--engines '<范围>'] \\
   --zh-title '中文标题' --zh-description '中文简介' \\
   --en-title 'English title' --en-description 'English description' \\
   [--dir <根下目录名>] [--client] [--dsh-repo <本地 DSH 仓库>]
 
-目录默认同短包名；默认只含 Host。DSH 仓库默认 ~/repos/deepseek-harness。`
+目录默认同短包名，仅含 Host。基准和兼容范围默认取自根 dsh.yaml。
+选择其他 tag 时从 ~/repos/deepseek-harness 解析提交。指定 --dsh-repo 时总会核对本地 tag。`
 
 const fields = {
   tag: 'DSH 实现与单测基准 tag（dsh-v…）', engines: 'engines.dsh 兼容范围',
@@ -32,6 +34,8 @@ async function options() {
   })
   if (values.help) return
   if (positionals.length > 1) throw new Error(usage)
+  const { reference, defaults } = readBaseline()
+  const fallback = { tag: reference.tag, engines: defaults.engines }
   let [short] = positionals
   if (!short && process.stdin.isTTY) {
     const rl = createInterface({ input: process.stdin, output: process.stdout })
@@ -39,7 +43,9 @@ async function options() {
     try {
       short = await ask('短包名')
       values.dir ??= await ask(`目录名 [${short}]`) || short
-      for (const [key, label] of Object.entries(fields)) values[key] ??= await ask(label)
+      for (const [key, label] of Object.entries(fields)) {
+        values[key] ??= await ask(fallback[key] ? `${label} [${fallback[key]}]` : label) || fallback[key]
+      }
       if (!values.client) {
         const answer = await ask('包含 browser half？[y/N]')
         if (!/^(?:y(?:es)?|n(?:o)?)?$/iu.test(answer)) throw new Error('请输入 y 或 n')
@@ -50,6 +56,8 @@ async function options() {
     }
   }
   if (!short) throw new Error(usage)
+  values.tag ??= fallback.tag
+  values.engines ??= fallback.engines
   const name = MARKET_SCOPE + short
   const dir = values.dir ?? short
   if (!isMarketPackageName(name)) throw new Error(`无效的短包名：${short}`)
@@ -61,8 +69,12 @@ async function options() {
   const version = tag.slice('dsh-v'.length)
   if (!/^dsh-v\d/u.test(tag) || !semver.valid(version) || tag !== tag.trim()) throw new Error(`无效的 DSH tag：${tag}`)
   if (!semver.satisfies(version, engines, { includePrerelease: true })) throw new Error(`--engines 必须包含 ${version}`)
-  const repo = values['dsh-repo'] ?? join(homedir(), 'repos/deepseek-harness')
-  const commit = execFileSync('git', ['-C', repo, 'rev-parse', '--verify', `refs/tags/${tag}^{commit}`], { encoding: 'utf8' }).trim()
+  let commit = reference.commit
+  if (tag !== reference.tag || values['dsh-repo'] !== undefined) {
+    const repo = values['dsh-repo'] ?? join(homedir(), 'repos/deepseek-harness')
+    commit = execFileSync('git', ['-C', repo, 'rev-parse', '--verify', `refs/tags/${tag}^{commit}`], { encoding: 'utf8' }).trim()
+    if (tag === reference.tag && commit !== reference.commit) throw new Error(`${tag} 的本地提交与 dsh.yaml 不一致`)
+  }
   const locale = lang => ({ meta: { title: values[`${lang}-title`], description: values[`${lang}-description`] } })
   return { short, name, dir, tag, commit, engines, client, zh: locale('zh'), en: locale('en') }
 }

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 import { discoverBundles, readJson } from './dependency-policy.mjs'
+import { readBaseline } from './dsh-baseline.mjs'
 import { readMaintenance } from './maintenance.mjs'
 
 const markdown = unified().use(remarkParse)
@@ -58,11 +59,31 @@ function activeDocs({ path }, { reference, verified }) {
   return description
 }
 
+// These records document manual source review. Never generate them during sync.
+function checkReview(file, { tag, commit }) {
+  const { children } = markdown.parse(readFileSync(file, 'utf8'))
+  const start = children.findIndex(node => node.type === 'heading' && node.depth === 2
+    && node.children.length === 1 && node.children[0].value === '核对记录')
+  const first = children.slice(start + 1).find(node => node.type === 'list' || node.type === 'heading')
+  const row = first?.type === 'list' && first.children[0].children[0]
+  const [name, separator, sha, ...notes] = row?.children ?? []
+  if (start < 0 || name?.type !== 'inlineCode' || name.value !== tag || separator?.value !== ' @ '
+    || sha?.type !== 'inlineCode' || sha.value !== commit || !notes.some(node => /[^：\s]/u.test(node.value ?? ''))) {
+    throw new Error(`${file}: review ${tag} @ ${commit} and update the first 核对记录 entry manually`)
+  }
+}
+
 function main() {
   const write = process.argv[2] === '--write'
   if (process.argv.length !== (write ? 3 : 2)) throw new Error('Usage: node scripts/check-documentation.mjs [--write]')
   const bundles = discoverBundles('.')
-  const metadata = readMaintenance(bundles)
+  const tags = new Map()
+  const { reference, defaults } = readBaseline(tags)
+  const metadata = readMaintenance(bundles, tags)
+  checkReview('docs/client-bundle-constraints.md', reference)
+  checkReview('docs/dependency-policy.md', reference)
+  project('docs/bundle-maintenance.md', 'baseline',
+    `当前基线为 DSH \`${reference.tag}\`（\`${reference.commit}\`），新包默认使用 \`engines.dsh\` 范围 \`${defaults.engines}\`。`, '## 开发基线')
   const rows = ['| Bundle | 简介 |', '| --- | --- |']
   const deprecated = []
   for (const bundle of bundles) {
@@ -76,7 +97,7 @@ function main() {
   // Validate every input before writing anything.
   for (const [file, content] of updates) {
     if (write) writeFileSync(file, content)
-    console.log(`${file}: ${write ? 'updated' : 'out of sync with maintenance.yaml or locale/zh.json'}`)
+    console.log(`${file}: ${write ? 'updated' : 'out of sync with source metadata'}`)
   }
   if (updates.size && !write) throw new Error('Run pnpm sync:docs and review the diff')
 }

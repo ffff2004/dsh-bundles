@@ -10,13 +10,13 @@
 
 ## 版本声明与语义关系
 
-每个 bundle 的 manifest 是版本、`engines.dsh`、peer/dev 声明的唯一来源。宿主加载范围由 `engines.dsh` 声明，不用 `@deepseek-ai/dsh` peer 代替。检查器不另存 DSH 发布基线或中央版本配置；升级精确 dev、提高最低版本或单包收紧范围时，只需更新相应 manifest 并完成 review、统一 gates 和必要的运行时验证。
+每个 bundle 的 manifest 是版本、`engines.dsh`、peer/dev 声明的唯一来源。宿主加载范围由 `engines.dsh` 声明，不用 `@deepseek-ai/dsh` peer 代替。[开发基线](<bundle-maintenance.md#开发基线>)只提供新包默认值。维护中包的 `@deepseek-ai/dsh-*` 开发依赖必须精确匹配本包 `maintenance.yaml` 的 `dsh.reference.tag` 版本。Cordis、Schemastery 等独立版本线按各自声明核对。
 
 共享 workspace 和锁文件不要求各 bundle 使用相同的生产或开发依赖版本，也不要求它们的 peer 范围相交。各 bundle 独立发布；能否在同一宿主上共存，需要结合各自的兼容声明和运行时验证判断。
 
 `engines.dsh` 必须存在且为非空合法 SemVer 范围；共享实例包的 dev 必须为精确 SemVer，peer 必须为非空合法范围。每个 bundle 的 dev 必须满足自身的 peer，使用 `semver.satisfies(dev, peer, { includePrerelease: true })`，与 DSH 的 prerelease 判定一致。engines 与 peer 各自声明范围，不要求下界相同，非 DSH 包也按自己的版本线验证。
 
-范围的语法合法性不等于合理性。检查器允许 `*` 和跨 0.3 的合法声明，不自动限制上界；范围是否过宽、收紧或放宽的影响由 manifest diff/review 判断。使用 prerelease 时尤其需要复核上界：例如 `<2.0.0-0` 同时排除 `2.0.0-rc.1` 和稳定版，而 `<2.0.0` 在 `includePrerelease: true` 下允许该 rc。
+范围的语法合法性不等于合理性。检查器允许 `*` 和跨 minor 版本 的合法声明，不自动限制上界；范围是否过宽、收紧或放宽的影响由 manifest diff/review 判断。使用 prerelease 时尤其需要复核上界：例如 `<2.0.0-0` 同时排除 `2.0.0-rc.1` 和稳定版，而 `<2.0.0` 在 `includePrerelease: true` 下允许该 rc。
 
 合法声明与测试通过不是未来版本的运行时兼容保证；行为测试使用各 manifest 中的精确开发依赖，不代表已逐版或实机验证整个兼容范围。
 
@@ -47,3 +47,7 @@
 ## 验证
 
 完整验证见 [AGENTS.md](<../AGENTS.md>)。`pnpm test:lint` 用临时仓库验证检查器的公开行为。市场 PR job 读取远端 refs，不能代替本地工作树检查；版本与发布测试边界见[发布说明](<plugin-market-publishing.md>)。
+
+## 核对记录
+
+- `dsh-v0.4.0-alpha.1` @ `e018ed8b99eca2bef24dcd5299146e4e9ab002c4`：核对 `packages/boot/app-boot/src/plugin-compatibility.ts`。宿主有 `engines.dsh` 时只按该范围判断，缺失时才回退到 DSH peers。上游 `scripts/package-dependency-policy.ts` 对部分导出单独分类，本仓库按包保守检查共享实例。

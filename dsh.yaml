@@ -1,0 +1,5 @@
+reference:
+  tag: dsh-v0.4.0-alpha.1
+  commit: e018ed8b99eca2bef24dcd5299146e4e9ab002c4
+defaults:
+  engines: '>=0.4.0-alpha.1 <0.5.0-0'

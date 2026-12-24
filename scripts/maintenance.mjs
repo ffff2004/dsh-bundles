@@ -4,31 +4,10 @@ import remarkParse from 'remark-parse'
 import semver from 'semver'
 import { unified } from 'unified'
 import { parse } from 'yaml'
+import { at, check, fields, validateReference, version } from './dsh-baseline.mjs'
 
-function check(condition, message) {
-  if (!condition) throw new Error(message)
-}
-
-function at(file, validate) {
-  try {
-    return validate()
-  } catch (cause) {
-    throw new Error(`${file}: ${cause.message}`, { cause })
-  }
-}
-
-function fields(value, key, names) {
-  const valid = value && typeof value === 'object' && !Array.isArray(value)
-    && Object.keys(value).length === names.length && names.every(name => Object.hasOwn(value, name))
-  check(valid, `${key} must contain exactly ${names.join(', ')}`)
-}
-
-function version(value, key) {
-  check(typeof value === 'string' && /^\d/u.test(value) && value === value.trim() && semver.valid(value),
-    `${key} must be an exact SemVer without a prefix`)
-}
-
-function validate(data, range, tags, file) {
+function validate(data, manifest, tags, file) {
+  const range = manifest.engines?.dsh
   const satisfies = v => semver.satisfies(v, range, { includePrerelease: true })
   function historical(v, key) {
     version(v, key)
@@ -51,16 +30,12 @@ function validate(data, range, tags, file) {
   fields(data, 'active', ['status', 'dsh'])
   fields(data.dsh, 'dsh', ['reference', 'verified'])
   const { reference, verified } = data.dsh
-  fields(reference, 'dsh.reference', ['tag', 'commit'])
-  const { tag, commit } = reference
-  check(typeof tag === 'string' && tag.startsWith('dsh-v'), 'expected dsh-v<version> tag')
-  const baseline = tag.slice('dsh-v'.length)
-  version(baseline, 'dsh.reference.tag')
-  check(typeof commit === 'string' && /^[a-f0-9]{40}$/u.test(commit), 'expected full lowercase commit SHA')
-  const previous = tags.get(tag)
-  check(!previous || previous.commit === commit, `${tag} commit conflicts with ${previous?.file}`)
-  tags.set(tag, { file, commit })
-  check(typeof range === 'string' && range.trim() && satisfies(baseline), `${tag} outside engines.dsh ${range}`)
+  const baseline = validateReference(reference, range, tags, file)
+  for (const [name, pin] of Object.entries(manifest.devDependencies ?? {})) {
+    if (name.startsWith('@deepseek-ai/dsh-')) {
+      check(pin === baseline, `package.json devDependencies: ${name}@${pin} must match ${reference.tag} exactly`)
+    }
+  }
   check(Array.isArray(verified) && new Set(verified).size === verified.length, 'dsh.verified must be an array without duplicates')
   for (const v of verified) historical(v, 'dsh.verified')
 }
@@ -139,15 +114,14 @@ function checkReadme(source, data) {
     `expected replacement [${replacement.name}](${replacement.url})`)
 }
 
-export function readMaintenance(bundles) {
+export function readMaintenance(bundles, tags = new Map()) {
   const result = new Map()
-  const tags = new Map()
   for (const bundle of bundles) {
     const { dir, manifest } = bundle
     const file = join(dir, 'maintenance.yaml')
     const data = at(file, () => {
       const value = parse(readFileSync(file, 'utf8'))
-      validate(value, manifest.engines?.dsh, tags, file)
+      validate(value, manifest, tags, file)
       return value
     })
     checkTitles(bundle, data.status === 'deprecated')

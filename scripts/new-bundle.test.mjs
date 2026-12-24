@@ -5,7 +5,12 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { parse } from 'yaml'
+import { writeBaselineFixture } from './baseline-fixture.mjs'
 
+const baseline = {
+  reference: { tag: 'dsh-v1.2.2', commit: 'a'.repeat(40) },
+  defaults: { engines: '>=1.2.2 <1.3.0-0' },
+}
 const repo = dirname(import.meta.dirname)
 const script = name => join(import.meta.dirname, `${name}.mjs`)
 function fixture(t) {
@@ -21,15 +26,18 @@ function fixture(t) {
   git('init', '-q')
   git('commit', '-qm', 'baseline', '--allow-empty')
   git('tag', '-a', 'dsh-v1.2.3-rc.1', '-m', 'annotated')
+  git('tag', '-a', baseline.reference.tag, '-m', 'conflict')
   mkdirSync(join(cwd, 'docs'))
+  writeBaselineFixture(write, baseline)
   write('package.json', '{"name":"tooling","private":true}')
   write('pnpm-workspace.yaml', "packages: ['*']")
   write('README.md', '## Bundle 列表\n\n<!-- sync:catalog -->\n\n<!-- /sync:catalog -->\n')
   write('docs/deprecated-bundles.md', '## 清单\n\n<!-- sync:deprecated -->\n\n<!-- /sync:deprecated -->\n')
-  const args = ['--dsh-repo', cwd, '--tag', 'dsh-v1.2.3-rc.1', '--engines', '>=1.2.3-rc.1 <2.0.0-0',
-    '--zh-title', '示例', '--zh-description', '示例说明。', '--en-title', 'Example', '--en-description', 'A "sample".']
+  const args = ['--zh-title', '示例', '--zh-description', '示例说明。', '--en-title', 'Example', '--en-description', 'A "sample".']
   function run(status, name, ...extra) {
-    const result = spawnSync(process.execPath, [script('new-bundle'), name, ...args, ...extra], { cwd, encoding: 'utf8' })
+    const result = spawnSync(process.execPath, [script('new-bundle'), name, ...args, ...extra], {
+      cwd, encoding: 'utf8', env: { ...process.env, HOME: cwd },
+    })
     assert.ifError(result.error)
     assert.equal(result.status, status, result.stdout + result.stderr)
     return result.stderr
@@ -40,7 +48,10 @@ function fixture(t) {
 test('Host and Web scaffolds pass repository checks and sync the catalog without claiming runtime verification', t => {
   const { cwd, run, read, commit } = fixture(t)
   run(0, 'host')
-  run(0, 'web', '--client', '--dir', 'source')
+  run(0, 'web', '--client', '--dir', 'source', '--dsh-repo', cwd, '--tag', 'dsh-v1.2.3-rc.1', '--engines', '>=1.2.3-rc.1 <2.0.0-0')
+  assert.deepEqual(parse(read('host/maintenance.yaml')).dsh, { reference: baseline.reference, verified: [] })
+  assert.equal(JSON.parse(read('host/package.json')).engines.dsh, baseline.defaults.engines)
+  assert.equal(JSON.parse(read('source/package.json')).engines.dsh, '>=1.2.3-rc.1 <2.0.0-0')
   assert.equal(existsSync(join(cwd, 'host/client.js')), false)
   assert.equal(JSON.parse(read('host/package.json')).dsh.client, undefined)
   assert.equal(JSON.parse(read('source/package.json')).dsh.client.platform, 'web')
@@ -67,7 +78,8 @@ test('invalid inputs, missing tags, existing paths and duplicate names leave no 
   assert.match(run(1, 'sample', '--dir', 'second'), /duplicate bundle name/u)
   assert.match(run(1, 'second', '--dir', '../escape'), /目录名/u)
   assert.match(run(1, 'second', '--engines', '^2.0.0'), /engines/u)
-  assert.match(run(1, 'second', '--tag', 'dsh-v1.2.4'), /refs\/tags/u)
+  assert.match(run(1, 'second', '--tag', 'dsh-v1.2.4', '--dsh-repo', cwd), /refs\/tags/u)
+  assert.match(run(1, 'second', '--dsh-repo', cwd), /dsh.yaml/u)
   assert.match(run(1, 'second', '--zh-description', 'a|b'), /meta.description/u)
   assert.equal(existsSync(join(cwd, 'second')), false)
   assert.equal(read('sample/package.json'), manifest)

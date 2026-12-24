@@ -107,6 +107,23 @@ test('root and nested plugin names must resolve to concrete exports', t => {
   }), /plugin @example\/plugin missing/u, /parts\/missing/u)
 })
 
+test('checks local exports inside Cordis group and include shorthand', t => {
+  const patch = (initial, inserted) => `- insert:
+    - name: cordis:group
+      config:
+        - name: cordis:include
+          config:
+            path: './local.yml'
+            initial:
+              - name: '@example/plugin/${initial}'
+            patches:
+              - insert:
+                  - name: '@example/plugin/${inserted}'`
+  check(fixture(t, {}, { 'patch.yml': patch('parts/plugin', 'parts/plugin') }))
+  check(fixture(t, {}, { 'patch.yml': patch('missing-initial', 'missing-insert') }),
+    /plugin @example\/plugin\/missing-initial missing/u, /plugin @example\/plugin\/missing-insert missing/u)
+})
+
 test('rejects missing imports, re-exports, literal dynamic imports and Node require', t => {
   check(fixture(t, {}, {
     'main.js': `import './a.js'; export * from './b.js'; import('./c.js'); require('./d.js')`,

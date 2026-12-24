@@ -33,7 +33,7 @@ pnpm check  # 与 CI test job 一致：只读 lint、根检查器与发布测试
 
 维护者参考文档放在 `docs/`；根目录保留本文件作为入口。
 
-新增 bundle、更新简介、兼容性或上游依据时，先读[维护记录与文档同步](<docs/bundle-maintenance.md>)。维护中的包提供 `maintenance.yaml`、用户 `README.md`、维护者 `reference.md` 和 `locale/zh.json`。`dsh.reference.tag` 就是实现与单测基准；中文简介以 locale 的 `meta.description` 为准。改源数据后运行 `pnpm sync:docs`，不要手改生成区块。
+升级仓库 DSH 开发基线时，先读[开发基线](<docs/bundle-maintenance.md#开发基线>)。新增 bundle、更新简介、兼容性或上游依据时，先读[维护记录与文档同步](<docs/bundle-maintenance.md>)。维护中的包提供 `maintenance.yaml`、用户 `README.md`、维护者 `reference.md` 和 `locale/zh.json`。`dsh.reference.tag` 就是实现与单测基准；中文简介以 locale 的 `meta.description` 为准。改源数据后运行 `pnpm sync:docs`，不要手改生成区块。
 
 修改 bundle 用户可见行为或编写 changeset/changelog 时，先读[Changesets 约定](<.changeset/README.md>)。
 

@@ -3,8 +3,8 @@ import { isBuiltin } from 'node:module'
 import { join, relative, resolve } from 'node:path'
 import { parse } from 'yaml'
 
-// Identity-bearing host modules. Classification is explicit, not an npm-scope rule.
-export const sharedPackages = new Set([
+// Frozen package-level policy for deprecated bundles without an implementation tag.
+export const legacySharedPackages = new Set([
   '@deepseek-ai/cordis',
   ...[
     'agent', 'agent-instructions', 'agent-tool-presentation',
@@ -13,7 +13,6 @@ export const sharedPackages = new Set([
     'tool-subagent', 'tool-web', 'tools',
   ].map(name => `@deepseek-ai/dsh-${name}`),
 ])
-export const ownedPackages = new Set(['@deepseek-ai/schemastery'])
 export const unusedPeerContracts = {
   '@ffff2004-dsh-packages/codex-live': {
     '@deepseek-ai/cordis': 'The host supplies the Cordis ctx passed to apply(); no direct import is needed.',

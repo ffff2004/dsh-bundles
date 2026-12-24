@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { parse } from 'yaml'
-import { writeBaselineFixture } from './baseline-fixture.mjs'
+import { writeBaselineFixture, writePolicy } from './baseline-fixture.mjs'
 
 const baseline = {
   reference: { tag: 'dsh-v1.2.2', commit: 'a'.repeat(40) },
@@ -29,6 +29,8 @@ function fixture(t) {
   git('tag', '-a', baseline.reference.tag, '-m', 'conflict')
   mkdirSync(join(cwd, 'docs'))
   writeBaselineFixture(write, baseline)
+  writePolicy(cwd, baseline.reference)
+  writePolicy(cwd, { tag: 'dsh-v1.2.3-rc.1', commit: git('rev-parse', 'HEAD') })
   write('package.json', '{"name":"tooling","private":true}')
   write('pnpm-workspace.yaml', "packages: ['*']")
   write('README.md', '## Bundle 列表\n\n<!-- sync:catalog -->\n\n<!-- /sync:catalog -->\n')

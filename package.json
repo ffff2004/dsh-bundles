@@ -8,6 +8,7 @@
     "check": "pnpm lint && pnpm test:lint && pnpm test:release && pnpm -r test",
     "lint": "eslint . && node scripts/check-markdown-links.mjs && node scripts/check-market-scope.mjs && node scripts/check-dependencies.mjs && node scripts/check-bundles.mjs && node scripts/check-documentation.mjs",
     "check:dsh": "node scripts/check-dsh.mjs",
+    "sync:dsh-policy": "node scripts/sync-dsh-policy.mjs",
     "sync:docs": "node scripts/check-documentation.mjs --write",
     "new:bundle": "node scripts/new-bundle.mjs",
     "lint:links": "node scripts/check-markdown-links.mjs",

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
+import { fixtureReference, writePolicy } from './baseline-fixture.mjs'
 import { discoverBundles } from './dependency-policy.mjs'
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -17,7 +18,7 @@ const base = () => ({
   peerDependencies: { '@deepseek-ai/dsh-llm': '>=1.3.0-beta.2 <2.0.0-0' },
   devDependencies: { '@deepseek-ai/dsh-llm': '1.3.0-beta.4' },
 })
-const baseline = "import '@deepseek-ai/dsh-llm'\nimport '@deepseek-ai/schemastery'\n"
+const baseline = "import '@deepseek-ai/dsh-llm'\nimport schema from '@deepseek-ai/schemastery'\n"
 function fixture(t, manifests = [base()], sources = [baseline]) {
   const root = mkdtempSync(join(tmpdir(), 'dsh-dependency-'))
   t.after(() => {
@@ -27,11 +28,14 @@ function fixture(t, manifests = [base()], sources = [baseline]) {
     rmSync(root, { recursive: true, force: true })
   })
   json(join(root, 'package.json'), { name: 'dsh-bundles-tooling', private: true, type: 'module', devDependencies: { yaml: '2.9.1' } })
+  writePolicy(root)
+  writeFileSync(join(root, 'dsh.yaml'), JSON.stringify({ reference: fixtureReference }))
   writeFileSync(join(root, 'pnpm-workspace.yaml'), "packages: ['*']\n")
   // Make real root-only and installed imports resolvable by the upstream rule.
   symlinkSync(join(repo, 'node_modules'), join(root, 'node_modules'), 'dir')
   manifests.forEach((manifest, i) => {
     mkdirSync(join(root, `bundle-${i}`))
+    json(join(root, `bundle-${i}/maintenance.yaml`), { status: 'active', dsh: { reference: fixtureReference } })
     json(join(root, `bundle-${i}/package.json`), manifest)
     writeFileSync(join(root, `bundle-${i}/index.js`), sources[i] ?? baseline)
   })
@@ -114,7 +118,7 @@ for (const [file, allowed] of [
     const pkg = base()
     delete pkg.peerDependencies
     pkg.devDependencies.yaml = '^2.8.1'
-    const root = fixture(t, [pkg], ["import '@deepseek-ai/schemastery'\n"])
+    const root = fixture(t, [pkg], ["import schema from '@deepseek-ai/schemastery'\n"])
     const path = join(root, 'bundle-0', file)
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, file.endsWith('.cjs')
@@ -173,7 +177,7 @@ for (const [title, change, pattern] of [
 }
 
 test('unused peer is not made used by test-only imports', t => {
-  const root = fixture(t, [base()], ["import '@deepseek-ai/schemastery'\n"])
+  const root = fixture(t, [base()], ["import schema from '@deepseek-ai/schemastery'\n"])
   writeFileSync(join(root, 'bundle-0/index.test.js'), "import '@deepseek-ai/dsh-llm'\n")
   rejects(root, 'policy', /unused peer/u)
 })
@@ -181,7 +185,7 @@ test('unused peer is not made used by test-only imports', t => {
 test('shared runtime modules used only by tests remain dev-only', t => {
   const pkg = base()
   delete pkg.peerDependencies
-  const root = fixture(t, [pkg], ["import '@deepseek-ai/schemastery'\n"])
+  const root = fixture(t, [pkg], ["import schema from '@deepseek-ai/schemastery'\n"])
   writeFileSync(join(root, 'bundle-0/index.test.js'), "import '@deepseek-ai/dsh-llm'\n")
   passes(root, 'eslint')
   passes(root, 'policy')
@@ -224,6 +228,8 @@ test('new workspace bundle is automatically checked; out-of-workspace bundle fai
   json(join(root, 'new-bundle/package.json'), pkg)
   writeFileSync(join(root, 'new-bundle/index.js'), "import 'missing-package'\n")
   rejects(root, 'eslint', /must be declared in this bundle/u)
+  writePolicy(root)
+  writeFileSync(join(root, 'dsh.yaml'), JSON.stringify({ reference: fixtureReference }))
   writeFileSync(join(root, 'pnpm-workspace.yaml'), "packages: ['bundle-*']\n")
   rejects(root, 'policy', /outside workspace globs/u)
 })
@@ -275,3 +281,37 @@ for (const [peer, dev, satisfied] of [
     else rejects(root, 'policy', /does not satisfy peer/u)
   })
 }
+
+test('classification uses original export names, exact subpaths and peer precedence across files', t => {
+  const pkg = base()
+  const root = fixture(t, [pkg], ["export { Service as S } from '@deepseek-ai/dsh-llm'"])
+  const file = join(root, 'bundle-0/more.js')
+  writeFileSync(file, "import { render as renamed } from '@deepseek-ai/dsh-llm'")
+  passes(root, 'policy')
+  writeFileSync(file, "import { render } from '@deepseek-ai/dsh-llm/sub'")
+  rejects(root, 'policy', /llm\/sub#render unclassified/u)
+  writeFileSync(file, "export { missing } from '@deepseek-ai/dsh-llm'")
+  rejects(root, 'policy', /llm#missing unclassified/u)
+  writeFileSync(file, "import { render } from '@deepseek-ai/dsh-llm'")
+  writeFileSync(join(root, 'bundle-0/index.js'), '')
+  rejects(root, 'policy', /safe runtime exports belong in dependencies/u)
+  delete pkg.peerDependencies
+  pkg.dependencies['@deepseek-ai/dsh-llm'] = '*'
+  pkg.dependencies['@deepseek-ai/dsh-util'] = '*'
+  json(join(root, 'bundle-0/package.json'), pkg)
+  writeFileSync(join(root, 'bundle-0/index.js'), "export * from '@deepseek-ai/dsh-util/helpers'")
+  passes(root, 'policy')
+})
+
+test('bundle snapshot wins over root defaults and local fallback, and must match the recorded commit', t => {
+  const pkg = base()
+  const root = fixture(t, [pkg], ["import { LlmError } from '@deepseek-ai/dsh-llm'"])
+  passes(root, 'policy')
+  const reference = { tag: 'dsh-v2.0.0', commit: 'b'.repeat(40) }
+  json(join(root, 'bundle-0/maintenance.yaml'), { status: 'active', dsh: { reference } })
+  rejects(root, 'policy', /sync:dsh-policy/u)
+  writePolicy(root, reference, { safeHostDependencyExports: { '@deepseek-ai/dsh-llm': ['LlmError'] } })
+  rejects(root, 'policy', /safe runtime exports belong/u)
+  writePolicy(root, { ...reference, commit: 'c'.repeat(40) })
+  rejects(root, 'policy', /snapshot reference mismatch/u)
+})

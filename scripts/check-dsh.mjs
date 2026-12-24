@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, matchesGlob } from 'node:path'
-import { parseArgs } from 'node:util'
+import { isDeepStrictEqual, parseArgs } from 'node:util'
 import remarkParse from 'remark-parse'
 import semver from 'semver'
 import { unified } from 'unified'
@@ -10,6 +10,8 @@ import { parse } from 'yaml'
 import { discoverBundles, packageName } from './dependency-policy.mjs'
 import { readBaseline, version } from './dsh-baseline.mjs'
 import { readMaintenance } from './maintenance.mjs'
+import { readPolicy, upstreamPolicy } from './dsh-policy.mjs'
+import { checkSections, hostImports } from './host-imports.mjs'
 import { plugins } from './patch-plugins.mjs'
 
 const usage = 'pnpm check:dsh [--target | --tag dsh-v<version>] [--bundle <name>] [--dsh-repo <path>]'
@@ -85,28 +87,38 @@ function main() {
   if (values.bundle !== undefined && bundles.length !== 1) throw new Error('Unknown or ambiguous bundle: ' + values.bundle)
   const records = readMaintenance(bundles, tags)
   const snapshots = new Map()
+  function load(tag) {
+    if (snapshots.has(tag)) return snapshots.get(tag)
+    try {
+      const source = snapshot(values['dsh-repo'], tag)
+      const known = tags.get(tag)
+      if (known && known.commit !== source.commit) errors.add(`${tag}: ${source.commit} conflicts with ${known.file} (${known.commit})`)
+      source.policy = upstreamPolicy(values['dsh-repo'], tag, source.commit)
+      snapshots.set(tag, source)
+      if (known && !isDeepStrictEqual(readPolicy('.', { tag, commit: known.commit }), source.policy)) {
+        errors.add(tag + ': policy differs from upstream. Run pnpm sync:dsh-policy')
+      }
+    } catch (error) {
+      errors.add(`${tag}: ${error.message}`)
+      if (!snapshots.has(tag)) snapshots.set(tag, null)
+    }
+    return snapshots.get(tag)
+  }
+  // The development baseline can be newer than every active bundle.
+  if (!values.bundle && !values.tag) load(reference.tag)
   let count = 0
   for (const bundle of bundles) {
     const data = records.get(bundle.manifest.name)
     if (data.status === 'deprecated') continue
     const tag = values.tag ?? (values.target ? reference.tag : data.dsh.reference.tag)
-    if (!snapshots.has(tag)) {
-      try {
-        const source = snapshot(values['dsh-repo'], tag)
-        const known = tags.get(tag)
-        if (known && known.commit !== source.commit) errors.add(`${tag}: ${source.commit} conflicts with ${known.file} (${known.commit})`)
-        snapshots.set(tag, source)
-      } catch (error) {
-        errors.add(`${tag}: ${error.message}`)
-        snapshots.set(tag, null)
-      }
-    }
-    const source = snapshots.get(tag)
+    const source = load(tag)
     if (!source) continue
     count++
     const fail = message => errors.add(`${bundle.path} [${tag}]: ${message}`)
     try {
       inspect(bundle, tag, source, fail)
+      const imports = hostImports(bundle, source.policy, fail)
+      checkSections(bundle.manifest, imports, fail)
     } catch (error) {
       fail(error.message)
     }

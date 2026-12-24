@@ -1,0 +1,130 @@
+{
+  "tag": "dsh-v0.2.2-rc.3",
+  "commit": "38a6a5c965aa99ab525161efb7cc5cf1fe62fced",
+  "duplicateSafePackages": [
+    "@deepseek-ai/dsh-brand",
+    "@deepseek-ai/dsh-lazy-require",
+    "@deepseek-ai/dsh-typert-protocol",
+    "@deepseek-ai/dsh-util-code-language",
+    "@deepseek-ai/dsh-util-crypto",
+    "@deepseek-ai/dsh-util-values"
+  ],
+  "safeHostDependencyExports": {
+    "@deepseek-ai/dsh-atomic-write": [
+      "withFileLock",
+      "writeFileAtomic"
+    ],
+    "@deepseek-ai/dsh-computer-use/brand": [
+      "ComputerUseProviderName"
+    ],
+    "@deepseek-ai/dsh-credentials": [
+      "credentialKey"
+    ],
+    "@deepseek-ai/dsh-deque": [
+      "Deque"
+    ],
+    "@deepseek-ai/dsh-http-proxy": [
+      "createRouteDispatcher"
+    ],
+    "@deepseek-ai/dsh-experimental-liveshare-protocol": [
+      "LIVESHARE_CAPABILITIES",
+      "LIVESHARE_PROTOCOL_VERSION",
+      "parseRelayFrame",
+      "parseShareAccessState",
+      "parseTunnelWorkerCommand",
+      "parseTunnelWorkerEvent",
+      "rawText",
+      "sendFrame",
+      "unsupportedFrameRefusal",
+      "viewerRequestFields",
+      "identityFromKey",
+      "identityKeyOf"
+    ],
+    "@deepseek-ai/dsh-official-bundles": [
+      "PROFILE_TEMPLATES"
+    ],
+    "@deepseek-ai/dsh-llm": [
+      "callConfigEquals"
+    ],
+    "@deepseek-ai/dsh-session": [
+      "SessionId"
+    ],
+    "@deepseek-ai/dsh-session-format": [
+      "sessionFormatLogFilename"
+    ],
+    "@deepseek-ai/dsh-storage-domain": [
+      "defineDomain"
+    ],
+    "@deepseek-ai/dsh-timeout": [
+      "MAX_TIMER_DELAY_MS"
+    ],
+    "@deepseek-ai/dsh-util-ripgrep": [
+      "readRipgrepLines",
+      "spawnRipgrep"
+    ],
+    "@deepseek-ai/schemastery": [
+      "default"
+    ]
+  },
+  "peerRequiredHostExports": {
+    "@deepseek-ai/dsh-ptc-runtime-node/configuration": [
+      "resolvePersistentExecution"
+    ],
+    "@deepseek-ai/dsh-attachment": [
+      "admitEncodedImages"
+    ],
+    "@deepseek-ai/dsh-user-questions": [
+      "UserQuestionError"
+    ],
+    "@deepseek-ai/dsh-error": [
+      "HarnessError"
+    ],
+    "@deepseek-ai/dsh-experimental-translator": [
+      "TranslationError"
+    ],
+    "@deepseek-ai/dsh-experimental-forge": [
+      "changeRequestKey"
+    ],
+    "@deepseek-ai/dsh-experimental-worktree": [
+      "generatedWorktreeName",
+      "CREATED_RECORD",
+      "createdWorktreeSchema"
+    ],
+    "@deepseek-ai/dsh-fs": [
+      "FsError"
+    ],
+    "@deepseek-ai/dsh-scope": [
+      "carrierKeyOf",
+      "createScope",
+      "scopeOf",
+      "scopeTarget"
+    ],
+    "@deepseek-ai/dsh-llm": [
+      "MessageId",
+      "ToolCallId"
+    ],
+    "@deepseek-ai/dsh-session": [
+      "SESSION_FORMAT_VERSION",
+      "Session",
+      "SessionLogOffset",
+      "SessionSeq",
+      "appendPluginRecord",
+      "pluginRecordOf"
+    ],
+    "@deepseek-ai/dsh-session-persistence": [
+      "SessionPersistenceNotFoundError"
+    ],
+    "@deepseek-ai/dsh-session-title": [
+      "normalizeSessionTitle"
+    ],
+    "@deepseek-ai/dsh-timeout": [
+      "deadline"
+    ],
+    "@deepseek-ai/dsh-tool-web": [
+      "fetchMetaFromValue",
+      "formatFetchOutput",
+      "formatSearchOutput",
+      "searchMetaFromValue"
+    ]
+  }
+}

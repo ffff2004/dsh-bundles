@@ -15,7 +15,7 @@
 升级时在同一 PR 完成以下步骤。
 
 1. 在 DSH checkout 用 `git rev-parse 'refs/tags/<tag>^{commit}'` 核对提交，更新根记录和默认范围。
-2. 对照目标源码复核[依赖策略](<dependency-policy.md>)和[浏览器约束](<client-bundle-constraints.md>)，将 tag、SHA 及核对内容写入各自「核对记录」的第一条，保留历史。确认脚手架生成的入口、patch 和引用仍有效。
+2. 对照目标源码复核[依赖策略](<dependency-policy.md>)和[浏览器约束](<client-bundle-constraints.md>)，将 tag、SHA 及核对内容写入各自「核对记录」的第一条（格式：``- `dsh-v<版本>` @ `<commit>`：核对说明``），保留历史。确认脚手架生成的入口、patch 和引用仍有效。
 3. 运行 `pnpm sync:dsh-policy` [同步依赖策略](<dependency-policy.md#同步策略>)，再执行 `pnpm sync:docs`、`pnpm check:dsh` 和 `pnpm check`。文档同步和 lint 拒绝缺失或过时的核对记录，源码复核由维护者完成。
 
 ## 对照本地 DSH 源码
@@ -26,7 +26,7 @@ pnpm check:dsh --target                         # 根开发基线
 pnpm check:dsh --target --bundle lean-preset    # 也可将 --target 换为 --tag dsh-v<版本>
 ```
 
-默认从 `~/repos/deepseek-harness` 读取 Git 对象，可用 `--dsh-repo` 指定目录。命令不联网、不切换工作树，缺少 tag 或对象会报错。`--bundle` 可用短包名、完整包名或源码目录。全量检查跳过弃用包。`pnpm check` 只运行临时仓库测试，不要求上游 checkout。
+默认从 `~/repos/deepseek-harness` 读取 Git 对象，可用 `--dsh-repo` 指定目录。命令不联网、不切换工作树，缺少 tag 或对象会报错。`--bundle` 可用短包名、完整包名或源码目录。全量检查跳过弃用包的实现基准与依赖检查；其维护记录和文档仍会校验。`pnpm check` 只运行临时仓库测试，不要求上游 checkout。
 
 [检查器](<../scripts/check-dsh.mjs>)比对已记录 tag 的提交、依赖策略快照和运行时导出分类、宿主范围、DSH 和 Cordis 依赖版本、patch 中静态 DSH 插件的包名，以及 `reference.md` 行内代码中以 `packages/`、`apps/`、`scripts/` 或 `vendor/` 开头的路径。诊断汇总后以非零状态退出。迁移评估也会报告旧版本声明，需结合缺包和路径变化判断工作量。子路径导出、符号语义、动态装配和实际运行仍需人工验证。
 

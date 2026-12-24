@@ -25,7 +25,7 @@
 
 | 环节 | 表现 |
 |---|---|
-| 脚本加载 | 批量脚本执行后仍未注册的入口，若有独立的单资源 combo URL，`arriveScript` 会用它重新加载。回退成功时功能可能正常，只有控制台留下 `SyntaxError` |
+| 脚本加载 | 批量脚本加载失败或执行后仍未注册的入口，会改用各自的单资源 combo URL 重新加载。回退成功时功能可能正常，只有控制台留下 `SyntaxError` |
 | 页面 | 只有可选入口激活失败时，控制台警告后继续启动。必需入口失败时抛错。验收时检查控制台和实际功能入口 |
 | Host 日志 | 可能缺少对应记录。解析阶段的 SyntaxError 不经过 `importError` 记录路径 |
 | 浏览器 DevTools | `SyntaxError: Identifier 'X' has already been declared`；`source:` 后就是 combo URL，可直接看出同批 bundle |

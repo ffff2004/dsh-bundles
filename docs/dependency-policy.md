@@ -10,7 +10,7 @@
 
 ## Host 运行时导出分类
 
-对维护中包，`pnpm lint` 离线读取本包 `dsh.reference.tag` 对应的[策略快照](<../scripts/dsh-policies/>)，核对 tag 和 commit。弃用包没有实现基准，沿用[原包级规则](<../scripts/dependency-policy.mjs>)。
+对维护中包，`pnpm lint` 离线读取本包 `dsh.reference.tag` 对应的[策略快照](<../scripts/dsh-policies/>)，核对 tag 和 commit。弃用包没有实现基准，沿用[原包级规则](<../scripts/dependency-policy.mjs>)，`@deepseek-ai/schemastery` 在语义检查器中单独豁免为可独立安装的依赖。
 
 上游 `scripts/package-dependency-policy.ts` 提供三类数据。
 
@@ -25,6 +25,8 @@
 Cordis 单独按共享实例处理。上游未覆盖的外部 bundle 用法经人工复核后可在 `localPeers` 补充精确的共享导出。上游已有分类始终优先。浏览器 loader、测试依赖、宿主契约和安装检查继续按本仓库规则处理。
 
 没有生产引用的 peer 仍须属于共享实例包。维护中包除 Cordis 外，须有上游或本地策略要求共享的导出。宿主注入的例外须在 [`unusedPeerContracts`](<../scripts/dependency-policy.mjs>) 按 bundle 和包名记录原因。例外只豁免使用量检查，移除 peer 或新增生产引用后须删除例外。
+
+`@deepseek-ai/` 下的生产引用必须落入上游策略或 `localPeers`；普通第三方库和策略判定为可独立安装的导出放入 `dependencies`。仅测试使用的 `@deepseek-ai/dsh-*` 只需在 `devDependencies` 声明，其上游存在性与版本由 `pnpm check:dsh` 核对。`localPeers` 对所有维护中包生效，上游升级时需复核。
 
 ### 同步策略
 
@@ -57,7 +59,7 @@ Cordis 单独按共享实例处理。上游未覆盖的外部 bundle 用法经�
 
 ## 源码检查边界
 
-- 检查 bundle 下全部 `.js` / `.mjs` / `.cjs`，包括裸 import、跨行 import、named/star re-export、字面量动态 `import('pkg/subpath')`，以及未被局部绑定遮蔽的 `require('pkg')`。scoped/unscoped 子路径归一化到包名；Node builtins、相对路径、URL、`#imports` 和包自引用不视为外部 npm 依赖。
+- 检查 bundle 下全部 `.js` / `.mjs` / `.cjs`，包括裸 import、跨行 import、named/star re-export、字面量动态 `import('pkg/subpath')`，以及未被局部绑定遮蔽的 `require('pkg')`。scoped/unscoped 子路径归一化到包名；Node builtins、相对路径、URL、`#imports` 和包自引用不视为外部 npm 依赖。测试文件不参与宿主导出分类，其语法由 ESLint 检查。
 - 仅 bundle 根 `test/`、`tests/`、`__tests__/`（含其中子目录）及根 `*.test.js/mjs/cjs` 可使用 devDependencies。其它位置（包括 `src/tests/`、`src/__tests__/`、`src/*.test.*` 与非测试名自检脚本）按生产源码处理。现成 ESLint 规则、声明补洞与语义 import collector 共用 `isTestFile` 分类，不各自维护 glob。peer 使用量只计生产 import；仅测试的宿主模块保持 dev-only。
 - 浏览器 `factory(require)` 的局部 loader 不是 Node require。现有 client 中的 React 由宿主 ModuleLoader 提供，不因此追加 npm runtime peer。
 - 非字面量动态加载、`createRequire`/`require.resolve` 的别名或包装、模板字面量、YAML 内嵌 JavaScript、客户端 loader/服务名注入不做依赖推导；修改这些加载路径时需人工核查。不分析 TypeScript/JSX。
@@ -73,4 +75,4 @@ Cordis 单独按共享实例处理。上游未覆盖的外部 bundle 用法经�
 
 ## 核对记录
 
-- `dsh-v0.4.0-alpha.1` @ `e018ed8b99eca2bef24dcd5299146e4e9ab002c4`：核对 `packages/boot/app-boot/src/plugin-compatibility.ts`。宿主有 `engines.dsh` 时只按该范围判断，缺失时才回退到 DSH peers。上游 `scripts/package-dependency-policy.ts` 对部分导出单独分类，本仓库按各包基准同步并核对该分类。
+- `dsh-v0.4.0-alpha.1` @ `e018ed8b99eca2bef24dcd5299146e4e9ab002c4`：核对 `packages/boot/app-boot/src/plugin-compatibility.ts`。宿主有 `engines.dsh` 时只按该范围判断，缺失时才回退到 DSH peers。上游 `scripts/package-dependency-policy.ts` 对部分导出单独分类，本仓库按各包基准同步并核对该分类；导出名归一化（别名、默认导入、namespace/星号/动态导入/require、副作用导入）与未分类报错语义对照 `scripts/verify-package-dependencies.ts` 核对。

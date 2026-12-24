@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
@@ -49,4 +50,10 @@ test('snapshots reject blank names and non-host specifiers', t => {
     write(file, { ...original, ...patch })
     assert.match(run(1), pattern)
   }
+})
+
+test('sync command reports usage for --help', () => {
+  const result = spawnSync(process.execPath, [join(import.meta.dirname, 'sync-dsh-policy.mjs'), '--help'], { encoding: 'utf8' })
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /pnpm sync:dsh-policy/u)
 })

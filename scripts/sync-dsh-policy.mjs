@@ -8,10 +8,17 @@ import { readBaseline } from './dsh-baseline.mjs'
 import { readMaintenance } from './maintenance.mjs'
 import { policyPath, upstreamPolicy } from './dsh-policy.mjs'
 
+const usage = 'pnpm sync:dsh-policy [--dsh-repo <path>]'
+
 try {
   const { values } = parseArgs({ options: {
     'dsh-repo': { type: 'string', default: join(homedir(), 'repos/deepseek-harness') },
+    help: { type: 'boolean', short: 'h' },
   } })
+  if (values.help) {
+    console.log(usage)
+    process.exit(0)
+  }
   const repo = values['dsh-repo']
   const tags = new Map()
   readBaseline(tags)

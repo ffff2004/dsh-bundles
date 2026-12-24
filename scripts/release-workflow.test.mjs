@@ -124,7 +124,8 @@ test('release workflow gates Changesets and forwards release metadata', () => {
 
 test('CI and release jobs derive tool versions from the checkout with a Node-only retry fallback', t => {
   const jobs = name => parse(readFileSync(join(repo, '.github/workflows', name + '.yml'), 'utf8')).jobs
-  const ci = jobs('ci').test
+  const ciJobs = jobs('ci')
+  const ci = ciJobs.test
   const release = jobs('release')
   for (const job of [ci, release.plan, release.prepare, release.publish]) {
     const action = prefix => job.steps.find(step => step.uses?.startsWith(prefix))
@@ -135,7 +136,11 @@ test('CI and release jobs derive tool versions from the checkout with a Node-onl
     assert.equal(node['node-version'], undefined)
     assert.equal(node['node-version-file'], job === ci ? "${{ steps.retry.outputs.manifest || 'package.json' }}" : 'package.json')
   }
+  assert.equal(ciJobs.preflight.outputs['checkout-ref'], '${{ steps.ref.outputs.checkout-ref }}')
+  const checkout = ci.steps.find(step => step.uses?.startsWith('actions/checkout@'))
+  assert.equal(checkout.with.ref, '${{ needs.preflight.outputs.checkout-ref }}')
   const retry = ci.steps.find(step => step.id === 'retry')
+  assert.equal(retry.if, "inputs.release-ref != ''")
   const { cwd, write, commit } = fixture(t)
   const current = JSON.stringify({ engines: { node: '>=26' }, packageManager: 'pnpm@11.0.0' })
   write('package.json', current)
@@ -148,7 +153,10 @@ test('CI and release jobs derive tool versions from the checkout with a Node-onl
     write('package.json', historical)
     writeFileSync(output, '')
     const result = spawnSync('bash', ['-e', '-c', retry.run], {
-      cwd, encoding: 'utf8', env: { ...process.env, RUNNER_TEMP: temp, GITHUB_OUTPUT: output, GITHUB_SHA: sha },
+      cwd, encoding: 'utf8', env: {
+        ...process.env, RUNNER_TEMP: temp, GITHUB_OUTPUT: output, GITHUB_SHA: sha,
+        PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
+      },
     })
     assert.equal(result.status, 0, result.stderr)
     assert.equal(readFileSync(join(cwd, 'package.json'), 'utf8'), historical)

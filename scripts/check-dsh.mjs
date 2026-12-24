@@ -92,10 +92,11 @@ function main() {
     try {
       const source = snapshot(values['dsh-repo'], tag)
       const known = tags.get(tag)
-      if (known && known.commit !== source.commit) throw new Error(`${source.commit} conflicts with ${known.file} (${known.commit})`)
+      const conflict = known && known.commit !== source.commit
+      if (conflict) errors.add(`${tag}: ${source.commit} conflicts with ${known.file} (${known.commit})`)
       source.policy = upstreamPolicy(values['dsh-repo'], tag, source.commit)
       snapshots.set(tag, source)
-      if (known && !isDeepStrictEqual(readPolicy('.', { tag, commit: known.commit }), source.policy)) {
+      if (known && !conflict && !isDeepStrictEqual(readPolicy('.', { tag, commit: known.commit }), source.policy)) {
         errors.add(tag + ': policy differs from upstream. Run pnpm sync:dsh-policy')
       }
     } catch (error) {
@@ -129,7 +130,7 @@ function main() {
   }
   if (values.bundle !== undefined && !count && !errors.size) throw new Error('Deprecated bundle: ' + values.bundle)
   for (const message of errors) console.error(message)
-  if (skipped) console.error(`Skipped ${skipped} active bundles because the tag could not be loaded`)
+  if (skipped) console.error(`Skipped ${skipped} active bundle${skipped === 1 ? '' : 's'} because the tag could not be loaded`)
   console.log(`Checked ${count} active bundles, ${errors.size} errors`)
   if (errors.size) process.exitCode = 1
 }

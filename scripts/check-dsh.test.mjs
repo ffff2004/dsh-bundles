@@ -20,8 +20,11 @@ test('checks annotated tags independently of HEAD and accumulates migration diag
 test('rejects a tag pointing to a different commit', t => {
   const { run, write, old } = fixture(t)
   write('example/maintenance.yaml', { status: 'active', dsh: { reference: { ...old, commit: 'a'.repeat(40) }, verified: [] } })
+  write('example/reference.md', '`packages/tool/missing.ts`')
   const errors = run(1)
   assert.doesNotMatch(errors, /policy differs/u)
+  assert.doesNotMatch(errors, /Skipped/u)
+  assert.match(errors, /packages\/tool\/missing\.ts/u)
   assert.match(errors, /conflicts with .*maintenance.yaml/u)
 })
 

@@ -61,3 +61,8 @@ test('source diagnostics identify the source file directly', t => {
   rejects(root, 'policy', /bundle-0\/index.js:1: .*#missing unclassified/u)
   rejects(root, 'policy', /bundle-0\/broken.js:1: Parsing error/u)
 })
+
+test('side effects and namespace imports cannot assume named export policy', t => {
+  const root = fixture(t, [base()], ["import '@deepseek-ai/dsh-llm'\nimport * as llm from '@deepseek-ai/dsh-llm'"])
+  rejects(root, 'policy', /llm#\(side effect\) unclassified[^]*llm#\* unclassified/u)
+})

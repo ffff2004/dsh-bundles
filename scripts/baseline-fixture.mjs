@@ -20,7 +20,7 @@ export function writePolicy(root, reference = fixtureReference, overrides = {}) 
     ...reference,
     duplicateSafePackages: ['@deepseek-ai/dsh-util'],
     safeHostDependencyExports: { '@deepseek-ai/schemastery': ['default'], '@deepseek-ai/dsh-llm': ['render'] },
-    peerRequiredHostExports: { '@deepseek-ai/dsh-llm': ['Service', '*', '(side effect)'] },
+    peerRequiredHostExports: { '@deepseek-ai/dsh-llm': ['Service'] },
     ...overrides,
   }))
 }

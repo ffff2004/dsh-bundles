@@ -16,7 +16,7 @@ const base = () => ({
   peerDependencies: { '@deepseek-ai/dsh-llm': '>=1.3.0-beta.2 <2.0.0-0' },
   devDependencies: { '@deepseek-ai/dsh-llm': '1.3.0-beta.4' },
 })
-const baseline = "import '@deepseek-ai/dsh-llm'\nimport schema from '@deepseek-ai/schemastery'\n"
+const baseline = "import { Service } from '@deepseek-ai/dsh-llm'\nimport schema from '@deepseek-ai/schemastery'\n"
 function fixture(t, manifests = [base()], sources = [baseline]) {
   const root = mkdtempSync(join(tmpdir(), 'dsh-dependency-'))
   t.after(() => {
@@ -75,7 +75,7 @@ function packages(cases) {
 function policyErrors(root) {
   const result = run(root, 'policy')
   assert.equal(result.status, 1, result.output)
-  return i => result.output.split('\n').filter(line => line.startsWith(`bundle-${i}/package.json:`)).join('\n')
+  return i => result.output.split('\n').filter(line => line.startsWith(`bundle-${i}/`)).join('\n')
 }
 
 export { base, baseline, fixture, json, passes, rejects, eslintErrors, packages, policyErrors }

@@ -67,7 +67,7 @@ for (const allowed of [true, false]) {
       mkdirSync(dirname(path), { recursive: true })
       writeFileSync(path, file.endsWith('.cjs')
         ? "require('yaml'); require('@deepseek-ai/dsh-llm')\n"
-        : "import 'yaml'; import '@deepseek-ai/dsh-llm'\n")
+        : "import 'yaml'; import { Service } from '@deepseek-ai/dsh-llm'\n")
       return path
     })
     if (allowed) {
@@ -81,7 +81,7 @@ for (const allowed of [true, false]) {
       const rules = errors.get(file)?.map(m => m.ruleId)
       assert.ok(rules?.includes('bundle/no-extraneous-dependencies'), file)
       assert.ok(rules.includes('bundle/own-manifest'), file)
-      assert.match(diagnostics(i), /runtime shared-instance use requires both peerDependencies/u, file)
+      assert.match(diagnostics(i), file.endsWith('.cjs') ? /llm#\* unclassified/u : /runtime shared-instance use requires both peerDependencies/u, file)
     })
   })
 }

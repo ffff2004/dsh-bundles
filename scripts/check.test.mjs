@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import test from 'node:test'
 
 test('check reports both signalled and nonzero groups', { skip: process.platform === 'win32' }, t => {
@@ -15,4 +15,12 @@ test('check reports both signalled and nonzero groups', { skip: process.platform
     assert.equal(result.status, 1, result.stderr)
     assert.ok(result.stderr.includes(`lint failed (${reason})`), result.stderr)
   }
+})
+
+test('root test groups cover each tooling test exactly once', () => {
+  const cwd = dirname(import.meta.dirname)
+  const { scripts } = JSON.parse(readFileSync(join(cwd, 'package.json')))
+  const files = ['test:lint', 'test:release'].flatMap(group =>
+    scripts[group].split(/\s+/u).filter(arg => arg.startsWith('scripts/')).flatMap(pattern => globSync(pattern, { cwd })))
+  assert.deepEqual(files.sort(), globSync('scripts/**/*.test.mjs', { cwd }).sort())
 })

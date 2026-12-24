@@ -2,7 +2,8 @@
   "name": "dsh-bundles-tooling",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@11.25.0",
+  "packageManager": "pnpm@11.28.5",
+  "engines": { "node": "^24.22.3 || >=26.13.1" },
   "scripts": {
     "check": "pnpm lint && pnpm test:lint && pnpm test:release && pnpm -r test",
     "lint": "eslint . && node scripts/check-markdown-links.mjs && node scripts/check-market-scope.mjs && node scripts/check-dependencies.mjs && node scripts/check-bundles.mjs && node scripts/check-documentation.mjs",

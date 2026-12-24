@@ -16,7 +16,7 @@ test('real Changesets config versions every discovered private bundle and leaves
   try {
     mkdirSync(join(fixture, '.changeset'))
     writeFileSync(join(fixture, '.changeset/config.json'), readFileSync(join(root, '.changeset/config.json')))
-    writeFileSync(join(fixture, 'package.json'), JSON.stringify({ name: 'dsh-bundles-tooling', private: true, packageManager: 'pnpm@11.25.0' }))
+    writeFileSync(join(fixture, 'package.json'), JSON.stringify({ name: 'dsh-bundles-tooling', private: true, packageManager: json(join(root, 'package.json')).packageManager }))
     writeFileSync(join(fixture, 'pnpm-workspace.yaml'), 'packages:\n  - "packages/*"\n')
     symlinkSync(join(root, 'node_modules'), join(fixture, 'node_modules'), 'dir')
     // Discovery instead of a hand-maintained list: a new bundle is versioned automatically.

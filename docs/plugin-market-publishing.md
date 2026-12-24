@@ -28,7 +28,7 @@ Release PR 只准备版本与 changelog；合并前不会发布。后续由各 c
 
 ## 本地验证与生成
 
-本地开发、CI 测试和发布任务共用[根 manifest](<../package.json>) 的 `engines.node` 兼容范围和 `packageManager` 精确版本。升级开发基线时对照目标 DSH 的根 manifest 复核这两项。重试缺少 `engines.node` 的历史发布时，CI 从运行发布工作流的提交读取 Node.js 范围。市场生成任务独立读取固定上游 checkout 的 `package.json`。
+本地开发、CI 测试和发布任务共用[根 manifest](<../package.json>) 的 `engines.node` 兼容范围和 `packageManager` 精确版本。升级开发基线时对照目标 DSH 的根 manifest 复核这两项。重试缺少 `engines.node` 的历史发布时，CI 从运行发布工作流的提交读取 Node.js 范围。pnpm 版本仍由检出的历史提交的 `packageManager` 决定。市场生成任务独立读取固定上游 checkout 的 `package.json`。
 
 ```bash
 pnpm install --frozen-lockfile

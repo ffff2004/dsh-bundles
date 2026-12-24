@@ -49,3 +49,11 @@ test('missing or invalid engines are distinct from compatibility failures', t =>
     assert.match(run(1), /engines.dsh must be a non-empty valid SemVer range/u)
   }
 })
+
+test('reference.md paths normalize ./ prefixes and line suffixes', t => {
+  const { run, write } = fixture(t)
+  write('example/reference.md', '`./packages/tool/` and `packages/tool/package.json:12`')
+  run(0)
+  write('example/reference.md', '`./packages/tool/missing.ts:12`')
+  assert.match(run(1), /missing \.\/packages\/tool\/missing\.ts:12/u)
+})

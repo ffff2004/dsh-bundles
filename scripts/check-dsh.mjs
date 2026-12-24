@@ -62,8 +62,12 @@ function inspect({ dir, manifest }, tag, { paths, versions }, fail) {
     }
   }
   function visit(node) {
-    if (node.type === 'inlineCode' && /^(packages|apps|scripts|vendor)\//u.test(node.value)
-      && !paths.has(node.value.replace(/\/$/u, ''))) fail('reference.md: missing ' + node.value)
+    if (node.type === 'inlineCode') {
+      const value = node.value.replace(/^\.\//u, '').replace(/:\d+(?::\d+)?$/u, '').replace(/\/+$/u, '')
+      if (/^(packages|apps|scripts|vendor)\//u.test(value) && !paths.has(value)) {
+        fail('reference.md: missing ' + node.value)
+      }
+    }
     node.children?.forEach(visit)
   }
   visit(markdown.parse(readFileSync(join(dir, 'reference.md'), 'utf8')))

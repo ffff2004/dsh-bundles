@@ -1,6 +1,6 @@
 # 浏览器 client bundle 的约束
 
-本仓库里带 browser half 的 bundle（`client.js` + `package.json` 的 `dsh.client`）由宿主拼进同一张启动图：同一 combo 的源文件**首尾直接拼接**，没有 IIFE、函数包装或模块作用域；哪个 bundle 和谁同批由宿主切分决定，**不可预期**。一个文件顶层声明就会进入共享作用域；同名 `let` / `const` / `class` 会让整批脚本直接 `SyntaxError`，Host 日志也可能没有对应记录。
+本仓库里带 browser half 的 bundle（`client.js` + `package.json` 的 `dsh.client`）由宿主拼进同一张启动图：同一 combo 的源文件**首尾直接拼接**，没有 IIFE、函数包装或模块作用域；其它来源的 client bundle 也可能同批，具体分组由宿主切分决定，**不可预期**。一个文件顶层声明就会进入共享作用域；同名 `let` / `const` / `class` 会让整批脚本直接 `SyntaxError`，Host 日志也可能没有对应记录。
 
 上述拼接行为适用于默认主执行环境（Main Realm）。实验性脚本隔离会将入口排除在该批次之外，iframe 中的 `window` 和 `document` 指向隔离页面。依赖主页 DOM 的功能需单独验证。
 
@@ -25,6 +25,7 @@
 
 | 环节 | 表现 |
 |---|---|
+| 脚本加载 | 批量脚本执行后仍未注册的入口，若有独立的单资源 combo URL，`arriveScript` 会用它重新加载。回退成功时功能可能正常，只有控制台留下 `SyntaxError` |
 | 页面 | 只有可选入口激活失败时，控制台警告后继续启动。必需入口失败时抛错。验收时检查控制台和实际功能入口 |
 | Host 日志 | 可能缺少对应记录。解析阶段的 SyntaxError 不经过 `importError` 记录路径 |
 | 浏览器 DevTools | `SyntaxError: Identifier 'X' has already been declared`；`source:` 后就是 combo URL，可直接看出同批 bundle |

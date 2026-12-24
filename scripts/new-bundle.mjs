@@ -36,6 +36,7 @@ async function options() {
   if (positionals.length > 1) throw new Error(usage)
   const { reference, defaults } = readBaseline()
   const fallback = { tag: reference.tag, engines: defaults.engines }
+  const enginesFromCli = values.engines !== undefined
   let [short] = positionals
   if (!short && process.stdin.isTTY) {
     const rl = createInterface({ input: process.stdin, output: process.stdout })
@@ -68,7 +69,11 @@ async function options() {
   const { tag, engines, client } = values
   const version = tag.slice('dsh-v'.length)
   if (!/^dsh-v\d/u.test(tag) || !semver.valid(version) || tag !== tag.trim()) throw new Error(`无效的 DSH tag：${tag}`)
-  if (!semver.satisfies(version, engines, { includePrerelease: true })) throw new Error(`--engines 必须包含 ${version}`)
+  if (!semver.validRange(engines, { includePrerelease: true })) throw new Error(`无效的 engines 范围：${engines}`)
+  if (!semver.satisfies(version, engines, { includePrerelease: true })) {
+    const source = enginesFromCli || engines !== fallback.engines ? '--engines' : 'dsh.yaml defaults.engines'
+    throw new Error(`${source} 范围 ${engines} 必须包含 ${version}`)
+  }
   let commit = reference.commit
   if (tag !== reference.tag || values['dsh-repo'] !== undefined) {
     const repo = values['dsh-repo'] ?? join(homedir(), 'repos/deepseek-harness')

@@ -83,6 +83,8 @@ test('invalid inputs, missing tags, existing paths and duplicate names leave no 
   assert.match(run(1, 'sample', '--dir', 'second'), /duplicate bundle name/u)
   assert.match(run(1, 'second', '--dir', '../escape'), /目录名/u)
   assert.match(run(1, 'second', '--engines', '^2.0.0'), /engines/u)
+  assert.match(run(1, 'second', '--engines', 'bad'), /无效的 engines 范围/u)
+  assert.match(run(1, 'second', '--tag', 'dsh-v2.0.0'), /dsh\.yaml defaults\.engines/u)
   assert.match(run(1, 'second', '--tag', 'dsh-v1.2.4', '--dsh-repo', cwd), /refs\/tags/u)
   assert.match(run(1, 'second', '--dsh-repo', cwd), /dsh.yaml/u)
   assert.match(run(1, 'second', '--zh-description', 'a|b'), /meta.description/u)

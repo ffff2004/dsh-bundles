@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fixture } from './dsh-source-fixture.mjs'
@@ -18,4 +20,16 @@ test('rejects a tag pointing to a different commit', t => {
   const { run, write, old } = fixture(t)
   write('example/maintenance.yaml', { status: 'active', dsh: { reference: { ...old, commit: 'a'.repeat(40) }, verified: [] } })
   assert.match(run(1), /conflicts with .*maintenance.yaml/u)
+})
+
+test('Cordis plugins must exist and satisfy their independent version ranges', t => {
+  const { run, write, cwd } = fixture(t)
+  const file = 'example/package.json'
+  const pkg = JSON.parse(readFileSync(join(cwd, file)))
+  pkg.devDependencies['@deepseek-ai/cordis-plugin-loader'] = '2.0.0'
+  pkg.optionalDependencies = { '@deepseek-ai/cordis-plugin-missing': '*' }
+  write(file, pkg)
+  const errors = run(1)
+  assert.match(errors, /cordis-plugin-loader: 3.0.0 outside 2.0.0/u)
+  assert.match(errors, /missing @deepseek-ai\/cordis-plugin-missing/u)
 })

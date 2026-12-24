@@ -16,7 +16,7 @@ import { plugins } from './patch-plugins.mjs'
 
 const usage = 'pnpm check:dsh [--target | --tag dsh-v<version>] [--bundle <name>] [--dsh-repo <path>]'
 const markdown = unified().use(remarkParse)
-const upstream = name => /^@deepseek-ai\/dsh(?:-|$)/u.test(name)
+const upstream = name => /^@deepseek-ai\/(?:dsh|cordis)(?:-|$)/u.test(name)
 const errors = new Set()
 
 // Read only committed workspace manifests, in one batch per revision.
@@ -49,7 +49,7 @@ function inspect({ dir, manifest }, tag, { paths, versions }, fail) {
   checkRange('engines.dsh', tag.slice(5), manifest.engines.dsh)
   for (const field of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) {
     for (const [name, range] of Object.entries(manifest[field] ?? {})) {
-      if (!upstream(name) && name !== '@deepseek-ai/cordis') continue
+      if (!upstream(name)) continue
       if (!versions.has(name)) fail(field + ': missing ' + name)
       else checkRange(field + '.' + name, versions.get(name), range)
     }

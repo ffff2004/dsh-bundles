@@ -20,6 +20,7 @@ export function fixture(t) {
   git('config', 'commit.gpgSign', 'false')
   git('config', 'tag.gpgSign', 'false')
   write('.git-fixture/packages/llm/package.json', { name: '@deepseek-ai/dsh-llm', version: '1.0.0' })
+  write('.git-fixture/packages/loader/package.json', { name: '@deepseek-ai/cordis-plugin-loader', version: '3.0.0' })
   function release(version, name) {
     write('.git-fixture/packages/tool/package.json', { name, version, description: '工具' })
     write('.git-fixture/scripts/package-dependency-policy.ts', `

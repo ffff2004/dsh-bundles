@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -35,16 +35,4 @@ test('sync rejects executable policy fields before updating any snapshots', t =>
   write(file, 'preserve')
   assert.throws(sync, /expected policy array literal/u)
   assert.equal(readFileSync(join(cwd, file), 'utf8'), 'preserve')
-})
-
-test('sync removes obsolete snapshots while preserving unrelated files', t => {
-  const { write, cwd, old, sync } = fixture(t)
-  const dir = 'scripts/dsh-policies/'
-  const snapshot = JSON.parse(readFileSync(join(cwd, dir, old.tag + '.json')))
-  const file = dir + 'dsh-v0.9.0.json'
-  write(file, { ...snapshot, tag: 'dsh-v0.9.0' })
-  write(dir + 'LICENSE', 'preserve')
-  sync()
-  assert.equal(existsSync(join(cwd, file)), false)
-  assert.equal(readFileSync(join(cwd, dir, 'LICENSE'), 'utf8'), 'preserve')
 })

@@ -28,7 +28,7 @@ Cordis 单独按共享实例处理。上游未覆盖的外部 bundle 用法经�
 
 ### 同步策略
 
-新增或调整根基线、维护中包的实现基准时，运行 `pnpm sync:dsh-policy`，命令会清理不再引用的策略快照，随变更提交 JSON 的增删。命令从本地 DSH Git 对象静态提取策略，不执行上游代码。可用 `--dsh-repo` 指定 checkout。不要手改快照。
+新增或调整根基线、维护中包的实现基准时，运行 `pnpm sync:dsh-policy`，随变更提交生成的 JSON。命令从本地 DSH Git 对象静态提取策略，不执行上游代码。可用 `--dsh-repo` 指定 checkout。不要手改快照。
 
 运行 `pnpm check:dsh` 比对根基线和各包快照与上游数据，使用 `--target` 或 `--tag` 时按目标源码评估现有声明。临时评估未记录的 tag 无需保存快照。用法见[上游核对流程](<bundle-maintenance.md#对照本地-dsh-源码>)。
 

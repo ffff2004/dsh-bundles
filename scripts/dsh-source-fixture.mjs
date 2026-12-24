@@ -17,6 +17,7 @@ export function fixture(t) {
   const git = (...args) => execFileSync('git', ['-C', repo, '-c', 'user.name=Test', '-c', 'user.email=test@example.org', ...args],
     { encoding: 'utf8' }).trim()
   git('init', '-q')
+  git('config', 'core.hooksPath', '/dev/null')
   git('config', 'commit.gpgSign', 'false')
   git('config', 'tag.gpgSign', 'false')
   write('.git-fixture/packages/llm/package.json', { name: '@deepseek-ai/dsh-llm', version: '1.0.0' })

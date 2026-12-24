@@ -67,9 +67,17 @@ function checkReview(file, { tag, commit }) {
   const first = children.slice(start + 1).find(node => node.type === 'list' || node.type === 'heading')
   const row = first?.type === 'list' && first.children[0].children[0]
   const [name, separator, sha, ...notes] = row?.children ?? []
-  if (start < 0 || name?.type !== 'inlineCode' || name.value !== tag || separator?.value !== ' @ '
-    || sha?.type !== 'inlineCode' || sha.value !== commit || !notes.some(node => /[^：\s]/u.test(node.value ?? ''))) {
+  if (start < 0 || !row) throw new Error(`${file}: missing 核对记录 list`)
+  if (name?.type !== 'inlineCode' || name.value !== tag || separator?.value?.trim() !== '@'
+    || sha?.type !== 'inlineCode' || sha.value !== commit) {
     throw new Error(`${file}: review ${tag} @ ${commit} and update the first 核对记录 entry manually`)
+  }
+  function visible(node) {
+    if (node.type === 'text' || node.type === 'inlineCode') return node.value
+    return node.children?.map(visible).join('') ?? ''
+  }
+  if (!/[\p{L}\p{N}]/u.test(notes.map(visible).join(''))) {
+    throw new Error(`${file}: describe the review in the first 核对记录 entry`)
   }
 }
 

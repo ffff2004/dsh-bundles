@@ -120,3 +120,13 @@ test('rejects malformed defaults, out-of-range baselines and conflicting bundle 
   write('dsh.yaml', { ...baseline, reference: { ...baseline.reference, commit: 'b'.repeat(40) } })
   assert.match(run(1), /commit conflicts with dsh.yaml/u)
 })
+
+test('review notes accept formatted text and soft wraps but reject punctuation alone', t => {
+  const { read, write, run } = fixture(t)
+  const file = 'docs/client-bundle-constraints.md'
+  const review = read(file)
+  write(file, review.replace(' @ ', ' @\n  ').replace('已核对。', '**[已核对](./dependency-policy.md)**'))
+  run(0, '--write')
+  write(file, review.replace('已核对。', '…？？'))
+  assert.match(run(1), /describe the review/u)
+})

@@ -67,3 +67,11 @@ test('dependency checks identify malformed maintenance records and retain deprec
   writeFileSync(join(root, 'bundle-0/index.js'), "import '@deepseek-ai/dsh-unknown'")
   rejects(root, 'policy', /dsh-unknown: classify explicitly/u)
 })
+
+test('a malformed maintenance record does not hide later bundle errors', t => {
+  const second = { ...base(), name: '@ffff2004-dsh-packages/other' }
+  const root = fixture(t, [base(), second], ["import '@deepseek-ai/dsh-llm'", "import '@deepseek-ai/dsh-unknown'"])
+  json(join(root, 'bundle-0/maintenance.yaml'), { status: 'active' })
+  const output = rejects(root, 'policy', /maintenance.yaml: missing dsh.reference/u)
+  assert.match(output, /bundle-1\/index\.js:1: @deepseek-ai\/dsh-unknown#\(side effect\) unclassified/u)
+})

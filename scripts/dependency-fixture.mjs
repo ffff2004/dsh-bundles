@@ -56,6 +56,7 @@ function rejects(root, tool, pattern) {
   const result = run(root, tool)
   assert.equal(result.status, 1, result.output)
   assert.match(result.output, pattern)
+  return result.output
 }
 
 function eslintErrors(root) {

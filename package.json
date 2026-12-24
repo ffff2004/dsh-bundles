@@ -5,15 +5,16 @@
   "packageManager": "pnpm@11.28.5",
   "engines": { "node": "^24.22.3 || >=26.13.1" },
   "scripts": {
-    "check": "pnpm lint && pnpm test:lint && pnpm test:release && pnpm -r test",
+    "check": "node scripts/check.mjs",
     "lint": "eslint . && node scripts/check-markdown-links.mjs && node scripts/check-market-scope.mjs && node scripts/check-dependencies.mjs && node scripts/check-bundles.mjs && node scripts/check-documentation.mjs",
     "check:dsh": "node scripts/check-dsh.mjs",
     "sync:dsh-policy": "node scripts/sync-dsh-policy.mjs",
     "sync:docs": "node scripts/check-documentation.mjs --write",
     "new:bundle": "node scripts/new-bundle.mjs",
     "lint:links": "node scripts/check-markdown-links.mjs",
-    "test:lint": "node --test scripts/check-dsh.test.mjs scripts/dependencies.test.mjs scripts/bundle-scope.test.mjs scripts/check-markdown-links.test.mjs scripts/client-policy.test.mjs scripts/bundles.test.mjs scripts/maintenance.test.mjs scripts/documentation.test.mjs scripts/new-bundle.test.mjs",
+    "test:lint": "node --test scripts/check-dsh*.test.mjs scripts/dependencies*.test.mjs scripts/bundle-scope.test.mjs scripts/check-markdown-links.test.mjs scripts/client-policy.test.mjs scripts/bundles.test.mjs scripts/maintenance.test.mjs scripts/documentation.test.mjs scripts/new-bundle.test.mjs",
     "test:release": "node --test scripts/release*.test.mjs scripts/market*.test.mjs",
+    "test:bundles": "pnpm -r test",
     "changeset": "changeset",
     "version-packages": "changeset version && pnpm install --lockfile-only"
   },

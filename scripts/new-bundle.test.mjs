@@ -24,6 +24,8 @@ function fixture(t) {
   const write = (file, value) => writeFileSync(join(cwd, file), value)
   const git = (...args) => execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=test@example.org', ...args], { cwd, encoding: 'utf8' }).trim()
   git('init', '-q')
+  git('config', 'commit.gpgSign', 'false')
+  git('config', 'tag.gpgSign', 'false')
   git('commit', '-qm', 'baseline', '--allow-empty')
   git('tag', '-a', 'dsh-v1.2.3-rc.1', '-m', 'annotated')
   git('tag', '-a', baseline.reference.tag, '-m', 'conflict')

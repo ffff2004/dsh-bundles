@@ -1,0 +1,38 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { fixture } from './dsh-source-fixture.mjs'
+
+test('offline snapshots are reproducible and check:dsh detects edited policy data', t => {
+  const { run, write, sync, cwd, old } = fixture(t)
+  const file = 'scripts/dsh-policies/' + old.tag + '.json'
+  const original = readFileSync(join(cwd, file), 'utf8')
+  write(file, { ...JSON.parse(original), duplicateSafePackages: [] })
+  assert.match(run(1), /sync:dsh-policy/u)
+  sync()
+  assert.equal(readFileSync(join(cwd, file), 'utf8'), original)
+  run(0)
+})
+
+test('sync rejects executable policy fields before updating any snapshots', t => {
+  const { write, sync, cwd, git } = fixture(t)
+  write('.git-fixture/scripts/package-dependency-policy.ts', `
+    export const PACKAGE_DEPENDENCY_POLICY = {
+      duplicateSafePackages: makeList(),
+      safeHostDependencyExports: {},
+      peerRequiredHostExports: {},
+    }
+  `)
+  git('add', 'scripts/package-dependency-policy.ts')
+  git('commit', '-qm', 'unsupported policy')
+  git('tag', '-a', 'dsh-v3.0.0', '-m', 'unsupported policy')
+  const reference = { tag: 'dsh-v3.0.0', commit: git('rev-parse', 'HEAD') }
+  write('example/maintenance.yaml', { status: 'active', dsh: { reference, verified: [] } })
+  write('example/package.json', { ...JSON.parse(readFileSync(join(cwd, 'example/package.json'), 'utf8')),
+    devDependencies: { '@deepseek-ai/dsh-tool-old': '3.0.0' }, engines: { dsh: '^3.0.0' } })
+  const file = 'scripts/dsh-policies/dsh-v2.0.0.json'
+  write(file, 'preserve')
+  assert.throws(sync, /expected policy array literal/u)
+  assert.equal(readFileSync(join(cwd, file), 'utf8'), 'preserve')
+})

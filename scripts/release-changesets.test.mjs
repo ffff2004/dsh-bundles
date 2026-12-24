@@ -31,7 +31,7 @@ test('real Changesets config versions every discovered private bundle and leaves
     const git = (...args) => execFileSync('git', args, { cwd: fixture, stdio: 'pipe' })
     git('init', '-b', 'main')
     git('add', '.')
-    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'test: initial')
+    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--no-gpg-sign', '-m', 'test: initial')
     execFileSync(process.execPath, [join(root, 'node_modules/@changesets/cli/bin.js'), 'version'], { cwd: fixture, stdio: 'pipe' })
     for (const [index, original] of manifests.entries()) {
       const dir = join(fixture, 'packages', String(index))

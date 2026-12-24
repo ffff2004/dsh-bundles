@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -37,4 +38,19 @@ test('bundle snapshot wins over root defaults and local fallback, and must match
   rejects(root, 'policy', /safe runtime exports belong/u)
   writePolicy(root, { ...reference, commit: 'c'.repeat(40) })
   rejects(root, 'policy', /snapshot reference mismatch/u)
+})
+
+test('host injection excuses an unused peer only for a shared package', t => {
+  const cwd = fixture(t, [base()], [''])
+  const policy = new URL('./dependency-policy.mjs', import.meta.url)
+  const setup = `import { unusedPeerContracts } from '${policy}'
+    unusedPeerContracts['@ffff2004-dsh-packages/fixture'] = { '@deepseek-ai/dsh-llm': 'host injection' }`
+  const run = () => spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(setup),
+    join(import.meta.dirname, 'check-dependencies.mjs')], { cwd, encoding: 'utf8' })
+  const accepted = run()
+  assert.equal(accepted.status, 0, accepted.stderr)
+  writePolicy(cwd, undefined, { peerRequiredHostExports: {}, duplicateSafePackages: ['@deepseek-ai/dsh-llm'], safeHostDependencyExports: {} })
+  const denied = run()
+  assert.equal(denied.status, 1)
+  assert.match(denied.stderr, /peers must be explicitly classified/u)
 })

@@ -56,6 +56,16 @@ export function hostImports(bundle, policy, fail) {
     }, { filename: file })
     for (const message of messages) fail(`${file}:${message.line}: ${message.message}`)
   }
+  // A host-injected peer has no import to classify. Never override an
+  // actual safe-only import or an upstream duplicate-safe decision.
+  if (policy) {
+    for (const [spec, symbols] of [...Object.entries(policy.peerRequiredHostExports), ...Object.entries(localPeers)]) {
+      const name = packageName(spec)
+      if (name in (bundle.manifest.peerDependencies ?? {}) && !runtimeImports.has(name)
+        && !policy.duplicateSafePackages.includes(name)
+        && symbols.some(symbol => !policy.safeHostDependencyExports[spec]?.includes(symbol))) shared.add(name)
+    }
+  }
   for (const name of shared) owned.delete(name)
   return { runtimeImports, shared, owned, files: files.length }
 }

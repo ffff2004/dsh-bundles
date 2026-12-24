@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Linter } from 'eslint'
 import semver from 'semver'
 import { parse } from 'yaml'
+import { plugins } from './patch-plugins.mjs'
 import { discoverBundles, excluded, importVisitors, isTestFile, sourceFiles } from './dependency-policy.mjs'
 
 const errors = []
@@ -20,22 +21,6 @@ function covered(file, patterns) {
     if (patterns.some(pattern => matchesGlob(path, pattern))) return true
   }
   return false
-}
-
-function* plugins(rows) {
-  if (!Array.isArray(rows)) return
-  for (const row of rows) {
-    if (typeof row?.name === 'string') yield row.name
-    yield* plugins(row?.insert)
-    yield* plugins(row?.config?.plugins)
-    if (row?.group || row?.name === 'cordis:group' || row?.name === '@deepseek-ai/cordis-plugin-group') {
-      yield* plugins(row.config)
-    }
-    if (row?.name === 'cordis:include' || row?.name === '@deepseek-ai/cordis-plugin-include') {
-      yield* plugins(row.config?.initial)
-      yield* plugins(row.config?.patches)
-    }
-  }
 }
 
 function checkPatches(pkg, exported, required, fail) {

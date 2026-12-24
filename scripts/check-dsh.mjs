@@ -1,0 +1,125 @@
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, join, matchesGlob } from 'node:path'
+import { parseArgs } from 'node:util'
+import remarkParse from 'remark-parse'
+import semver from 'semver'
+import { unified } from 'unified'
+import { parse } from 'yaml'
+import { discoverBundles, packageName } from './dependency-policy.mjs'
+import { readBaseline, version } from './dsh-baseline.mjs'
+import { readMaintenance } from './maintenance.mjs'
+import { plugins } from './patch-plugins.mjs'
+
+const usage = 'pnpm check:dsh [--target | --tag dsh-v<version>] [--bundle <name>] [--dsh-repo <path>]'
+const markdown = unified().use(remarkParse)
+const upstream = name => /^@deepseek-ai\/dsh(?:-|$)/u.test(name)
+const errors = new Set()
+
+// Read only committed workspace manifests, in one batch per revision.
+function snapshot(repo, tag) {
+  const git = (args, input) => execFileSync('git', ['--no-lazy-fetch', '-C', repo, ...args],
+    { input, stdio: 'pipe', maxBuffer: 64 * 1024 * 1024 })
+  const commit = git(['rev-parse', '--verify', 'refs/tags/' + tag + '^{commit}']).toString().trim()
+  const paths = new Set(git(['ls-tree', '-rzt', '--name-only', commit]).toString().split('\0'))
+  const { packages } = parse(git(['show', commit + ':pnpm-workspace.yaml']).toString())
+  const manifests = [...paths].filter(path => path.endsWith('/package.json')
+    && packages.some(pattern => matchesGlob(dirname(path), pattern)))
+  const bytes = git(['cat-file', '--batch'], manifests.map(path => commit + ':' + path + '\n').join(''))
+  const versions = new Map()
+  let offset = 0
+  for (const path of manifests) {
+    const end = bytes.indexOf(10, offset)
+    const size = Number(bytes.toString('utf8', offset, end).split(' ')[2])
+    if (!Number.isInteger(size)) throw new Error('cannot read ' + path)
+    const { name, version } = JSON.parse(bytes.toString('utf8', end + 1, end + 1 + size))
+    versions.set(name, version)
+    offset = end + size + 2
+  }
+  return { commit, paths, versions }
+}
+
+function inspect({ dir, manifest }, tag, { paths, versions }, fail) {
+  const checkRange = (label, value, range) => {
+    if (!semver.satisfies(value, range, { includePrerelease: true })) fail(label + ': ' + value + ' outside ' + range)
+  }
+  checkRange('engines.dsh', tag.slice(5), manifest.engines.dsh)
+  for (const field of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) {
+    for (const [name, range] of Object.entries(manifest[field] ?? {})) {
+      if (!upstream(name) && name !== '@deepseek-ai/cordis') continue
+      if (!versions.has(name)) fail(field + ': missing ' + name)
+      else checkRange(field + '.' + name, versions.get(name), range)
+    }
+  }
+  for (const file of [manifest.dsh.bundle.patch].flat()) {
+    const rows = parse(readFileSync(join(dir, file), 'utf8'), { logLevel: 'error' })
+    for (const spec of plugins(rows)) {
+      const name = packageName(spec)
+      if (name && upstream(name) && !versions.has(name)) fail(file + ': missing ' + name)
+    }
+  }
+  function visit(node) {
+    if (node.type === 'inlineCode' && /^(packages|apps|scripts|vendor)\//u.test(node.value)
+      && !paths.has(node.value.replace(/\/$/u, ''))) fail('reference.md: missing ' + node.value)
+    node.children?.forEach(visit)
+  }
+  visit(markdown.parse(readFileSync(join(dir, 'reference.md'), 'utf8')))
+}
+
+function main() {
+  const { values } = parseArgs({ options: {
+    target: { type: 'boolean' }, tag: { type: 'string' }, bundle: { type: 'string' },
+    'dsh-repo': { type: 'string', default: join(homedir(), 'repos/deepseek-harness') },
+    help: { type: 'boolean' },
+  } })
+  if (values.help) return console.log(usage)
+  if (values.tag !== undefined) {
+    if (values.target || !values.tag.startsWith('dsh-v')) throw new Error(usage)
+    version(values.tag.slice(5), '--tag')
+  }
+  const tags = new Map()
+  const { reference } = readBaseline(tags)
+  const bundles = discoverBundles('.').filter(({ manifest, path }) => values.bundle === undefined
+    || [manifest.name, manifest.name.split('/').at(-1), path].includes(values.bundle))
+  if (values.bundle !== undefined && bundles.length !== 1) throw new Error('Unknown or ambiguous bundle: ' + values.bundle)
+  const records = readMaintenance(bundles, tags)
+  const snapshots = new Map()
+  let count = 0
+  for (const bundle of bundles) {
+    const data = records.get(bundle.manifest.name)
+    if (data.status === 'deprecated') continue
+    const tag = values.tag ?? (values.target ? reference.tag : data.dsh.reference.tag)
+    if (!snapshots.has(tag)) {
+      try {
+        const source = snapshot(values['dsh-repo'], tag)
+        const known = tags.get(tag)
+        if (known && known.commit !== source.commit) errors.add(`${tag}: ${source.commit} conflicts with ${known.file} (${known.commit})`)
+        snapshots.set(tag, source)
+      } catch (error) {
+        errors.add(`${tag}: ${error.message}`)
+        snapshots.set(tag, null)
+      }
+    }
+    const source = snapshots.get(tag)
+    if (!source) continue
+    count++
+    const fail = message => errors.add(`${bundle.path} [${tag}]: ${message}`)
+    try {
+      inspect(bundle, tag, source, fail)
+    } catch (error) {
+      fail(error.message)
+    }
+  }
+  if (values.bundle !== undefined && !count && !errors.size) throw new Error('Deprecated bundle: ' + values.bundle)
+  for (const message of errors) console.error(message)
+  console.log(`Checked ${count} active bundles, ${errors.size} errors`)
+  if (errors.size) process.exitCode = 1
+}
+
+try {
+  main()
+} catch (error) {
+  console.error(error.message)
+  process.exitCode = 1
+}

@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, join, matchesGlob } from 'node:path'
+import { dirname, join, matchesGlob, relative } from 'node:path'
 import { isDeepStrictEqual, parseArgs } from 'node:util'
 import remarkParse from 'remark-parse'
 import semver from 'semver'
@@ -83,7 +83,7 @@ function main() {
   const tags = new Map()
   const { reference } = readBaseline(tags)
   const bundles = discoverBundles('.').filter(({ manifest, path }) => values.bundle === undefined
-    || [manifest.name, manifest.name.split('/').at(-1), path].includes(values.bundle))
+    || [manifest.name, manifest.name.split('/').at(-1), path].includes(relative('.', values.bundle)))
   if (values.bundle !== undefined && bundles.length !== 1) throw new Error('Unknown or ambiguous bundle: ' + values.bundle)
   const records = readMaintenance(bundles, tags)
   const snapshots = new Map()
@@ -92,7 +92,7 @@ function main() {
     try {
       const source = snapshot(values['dsh-repo'], tag)
       const known = tags.get(tag)
-      if (known && known.commit !== source.commit) errors.add(`${tag}: ${source.commit} conflicts with ${known.file} (${known.commit})`)
+      if (known && known.commit !== source.commit) throw new Error(`${source.commit} conflicts with ${known.file} (${known.commit})`)
       source.policy = upstreamPolicy(values['dsh-repo'], tag, source.commit)
       snapshots.set(tag, source)
       if (known && !isDeepStrictEqual(readPolicy('.', { tag, commit: known.commit }), source.policy)) {
@@ -107,12 +107,16 @@ function main() {
   // The development baseline can be newer than every active bundle.
   if (!values.bundle && !values.tag) load(reference.tag)
   let count = 0
+  let skipped = 0
   for (const bundle of bundles) {
     const data = records.get(bundle.manifest.name)
     if (data.status === 'deprecated') continue
     const tag = values.tag ?? (values.target ? reference.tag : data.dsh.reference.tag)
     const source = load(tag)
-    if (!source) continue
+    if (!source) {
+      skipped++
+      continue
+    }
     count++
     const fail = message => errors.add(`${bundle.path} [${tag}]: ${message}`)
     try {
@@ -125,6 +129,7 @@ function main() {
   }
   if (values.bundle !== undefined && !count && !errors.size) throw new Error('Deprecated bundle: ' + values.bundle)
   for (const message of errors) console.error(message)
+  if (skipped) console.error(`Skipped ${skipped} active bundles because the tag could not be loaded`)
   console.log(`Checked ${count} active bundles, ${errors.size} errors`)
   if (errors.size) process.exitCode = 1
 }

@@ -35,7 +35,9 @@ export function validateReference(reference, range, tags, file) {
   const previous = tags.get(tag)
   check(!previous || previous.commit === commit, `${tag} commit conflicts with ${previous?.file}`)
   tags.set(tag, { file, commit })
-  check(typeof range === 'string' && range.trim() && semver.satisfies(baseline, range, { includePrerelease: true }), `${tag} outside engines.dsh ${range}`)
+  check(typeof range === 'string' && range.trim() && semver.validRange(range, { includePrerelease: true }),
+    'engines.dsh must be a non-empty valid SemVer range')
+  check(semver.satisfies(baseline, range, { includePrerelease: true }), `${tag} outside engines.dsh ${range}`)
   return baseline
 }
 

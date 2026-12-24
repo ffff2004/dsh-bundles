@@ -26,7 +26,7 @@ try {
     const dev = pkg.devDependencies ?? {}
     const data = parse(readFileSync(join(bundle.dir, 'maintenance.yaml'), 'utf8'))
     const policy = data.status === 'deprecated' ? null : readPolicy(root, data.dsh.reference)
-    const uses = hostImports(bundle, policy, fail)
+    const uses = hostImports(bundle, policy, message => errors.push(`${bundle.path}/${message}`))
     files += uses.files
     if (!policy) uses.shared = legacySharedPackages
     const { runtimeImports, shared, owned } = uses

@@ -54,3 +54,10 @@ test('host injection excuses an unused peer only for a shared package', t => {
   assert.equal(denied.status, 1)
   assert.match(denied.stderr, /peers must be explicitly classified/u)
 })
+
+test('source diagnostics identify the source file directly', t => {
+  const root = fixture(t, [base()], ["import { missing } from '@deepseek-ai/dsh-llm'"])
+  writeFileSync(join(root, 'bundle-0/broken.js'), 'const =')
+  rejects(root, 'policy', /bundle-0\/index.js:1: .*#missing unclassified/u)
+  rejects(root, 'policy', /bundle-0\/broken.js:1: Parsing error/u)
+})

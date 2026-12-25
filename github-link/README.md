@@ -10,7 +10,7 @@
 
 <!-- sync:compatibility -->
 
-实现和单元测试面向 DSH `0.2.2-rc.3`。已在 `0.2.2-rc.3`、`0.2.2-rc.5` 上实测可用。
+实现和单元测试面向 DSH `0.4.0-alpha.1`。暂无实测记录。
 
 <!-- /sync:compatibility -->
 

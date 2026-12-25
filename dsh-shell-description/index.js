@@ -5,15 +5,6 @@ export const inject = ['tools', 'agents']
 const SHELL_NAMES = ['bash', 'pwsh']
 const DESCRIPTION_HINT = 'Provide `description` before `command` in the arguments.'
 
-/** Keep invalid argument shapes intact so the original validator still rejects them. */
-function withDescription(args) {
-  if (args === null || typeof args !== 'object' || Array.isArray(args)) return args
-  if (typeof args.description === 'string' && args.description.trim().length > 0) return { ...args }
-  const command = typeof args.command === 'string' ? args.command : ''
-  const summary = command.split('\n', 1)[0].trim() || 'shell command'
-  return { ...args, description: summary.slice(0, 80) }
-}
-
 /**
  * Borrow the stored definition, replacing only our fields. Keep the original
  * parameters object intact: defineTool's validator may close over that object.
@@ -24,13 +15,11 @@ function adapt(tool) {
   if (parameters?.properties?.command?.type !== 'string') return
   const hasParameter = Object.hasOwn(parameters.properties, 'description')
   const hasHint = typeof tool.description === 'string' && tool.description.includes(DESCRIPTION_HINT)
-  // hasHint also admits definitions already modified by the retired lean adapter.
   if (!hasParameter && !hasHint) return
 
   const original = {
     parameters,
     description: tool.description,
-    execute: tool.execute,
   }
   const properties = { ...parameters.properties }
   delete properties.description
@@ -43,14 +32,6 @@ function adapt(tool) {
         : {}),
     },
     description: tool.description.replace(DESCRIPTION_HINT, '').replace(/ {2,}/g, ' ').trim(),
-    execute: function (args, exec) { return original.execute.call(this, withDescription(args), exec) },
-  }
-  for (const field of ['presentCall', 'presentResult']) {
-    if (typeof tool[field] !== 'function') continue
-    original[field] = tool[field]
-    replacement[field] = function (args, ...rest) {
-      return original[field].call(this, withDescription(args), ...rest)
-    }
   }
   Object.assign(tool, replacement)
   return () => {
@@ -82,7 +63,7 @@ export function apply(ctx) {
         if (createdAgent !== undefined && !agents.includes(createdAgent)) agents.push(createdAgent)
         for (const scope of [undefined, ...agents]) {
           for (const name of SHELL_NAMES) {
-            const tool = ctx.tools.get(name, scope)
+            const tool = ctx.tools.getRegistration(name, scope)
             if (tool !== undefined) visible.add(tool)
           }
         }

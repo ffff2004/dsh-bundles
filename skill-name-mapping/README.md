@@ -1,6 +1,6 @@
 # 技能名称映射 / Skill Name Mapping
 
-v2 自动发现本地技能，将 YAML frontmatter `name` 中的 ASCII `A–Z` 转为 `a–z`。不修改源文件，不替换核心校验，无需逐个配置文件或映射。
+仅对本地执行主机生效，不为远程主机提供映射。自动发现本地技能，将 YAML frontmatter `name` 中的 ASCII `A–Z` 转为 `a–z`。不修改源文件，不替换核心校验，无需逐个配置文件或映射。
 
 例如 `Zotero` → `zotero`、`MY-Skill2` → `my-skill2`。只改英文字母大小写：不做 Unicode case folding、空格替换、下划线替换或连字符修复。转换后仍须匹配 `^[a-z0-9]+(?:-[a-z0-9]+)*$`，否则跳过并警告。原本合法的小写技能仍由原生 provider 提供，不重复注册。
 
@@ -8,7 +8,7 @@ v2 自动发现本地技能，将 YAML frontmatter `name` 中的 ASCII `A–Z` �
 
 <!-- sync:compatibility -->
 
-实现和单元测试面向 DSH `0.2.1-rc.2`。已在 `0.2.1-rc.2`、`0.2.1-rc.3`、`0.2.2-rc.5` 上实测可用。
+实现和单元测试面向 DSH `0.4.0-alpha.1`。暂无实测记录。
 
 <!-- /sync:compatibility -->
 

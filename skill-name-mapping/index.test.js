@@ -234,6 +234,9 @@ test('createProvider: all default roots publish rank+1; user .system excluded an
   await mkdir(join(f.root, 'other'))
   const provider = f.makeProvider({ customSkillDirs: [join(f.root, 'custom')], dshHome: join(f.root, 'user-dsh'), agentsHome: join(f.root, 'user-agents'), bundledSkillDir: join(f.root, 'bundle') })
   const result = await provider.list({ cwd: join(f.root, 'project/child') })
+  const remote = { cwd: join(f.root, 'project/child'), host: 'remote' }
+  assert.deepEqual((await provider.list(remote)).candidates, [])
+  assert.equal(await provider.get(result.candidates[0], remote), undefined)
   assert.deepEqual(result.candidates.map(c => [c.name, c.rank]), [['projectdsh', 101], ['projectagents', 201], ['custom', 301], ['userdsh', 401], ['useragents', 501], ['bundled', 601]])
   assert.deepEqual((await provider.list({ cwd: join(f.root, 'other') })).candidates.map(c => c.name), ['custom', 'userdsh', 'useragents', 'bundled'])
   const explicit = f.makeProvider({ includeDefaultRoots: false, bundledSkillDir: join(f.root, 'bundle') })

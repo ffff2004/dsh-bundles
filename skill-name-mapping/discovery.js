@@ -104,6 +104,7 @@ export function createAutoProvider(config, control, warn, parseSkill) {
   return {
     name: providerName,
     async list(options = {}) {
+if (options.host !== undefined || options.hostIsOnlyMachine) return { candidates: [], complete: true }
       const signal = combinedSignal(options)
       signal.throwIfAborted()
       if (disposed) return { candidates: [], complete: false }
@@ -183,6 +184,7 @@ export function createAutoProvider(config, control, warn, parseSkill) {
       return { candidates, complete }
     },
     async get(candidate, options = {}) {
+if (options.host !== undefined || options.hostIsOnlyMachine) return
       const signal = combinedSignal(options)
       signal.throwIfAborted()
       if (disposed || !issued.has(candidate.locator) || candidate.name !== candidate.locator.name) return

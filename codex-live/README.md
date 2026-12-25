@@ -8,7 +8,7 @@
 
 <!-- sync:compatibility -->
 
-实现和单元测试面向 DSH `0.2.1-rc.3`。已在 `0.2.1-rc.2`、`0.2.1-rc.3`、`0.2.2-rc.3`、`0.2.2-rc.5` 上实测可用。
+实现和单元测试面向 DSH `0.4.0-alpha.1`。暂无实测记录。
 
 <!-- /sync:compatibility -->
 
@@ -74,8 +74,7 @@ Browser half 注册 `settings.section`（`id: codex-quota`、`order: -5`，紧�
 ## 已知取舍
 
 - **capability 保真靠模板。** catalog 未收录的模型从同族兄弟继承 compat；若未来某个新模型真的需要不同开关，把 `template` 指到该家族的其它 id，或升级 `@earendil-works/pi-ai`（升级后这些 id 进入 catalog，插件会自动改为原样透传）。
-- **上下文窗口取 codex 的数字。** 例如 `gpt-6.1-sol` 用 373000×95% = 354350，而 pi-ai 1.3.0 的 catalog 写 272000。想保守就设 `useEffectiveContextPercent: false` 并按上游改 `contextWindow`。
+- **上下文窗口优先采用 Codex 模型缓存中的数值。**
 - **`ultra` 档不可达。** pi-ai 的 thinking level 只有 off/minimal/low/medium/high/xhigh/max，codex 的 `ultra` 没有对应档位，按上游做法 `max` → `max`。
 - **合成模型不显示 "off" 档。** pi-ai 的 codex 请求构造器在未指定 effort 时发送 `thinkingLevelMap.off ?? "none"`，而只接受 `low`..`max` 的模型（如 `gpt-6.1-sol`）会拒绝 `"none"`；因此 `off` 必须显式写成 `null`（不发 reasoning 块），代价是 DSH 的档位选择器把 null 视为不支持、隐藏该档。上游 catalog 对同一模型也是这么写的。
-- **兼容范围与测试版本分离。** [manifest](<package.json>) 的 `engines.dsh` 为 `>=0.2.1-rc.2 <0.3.0-0`；DSH peers 为 `>=0.2.1-rc.3 <0.3.0-0`，dev 精确固定 `0.2.1-rc.3`。`@deepseek-ai/cordis` 属于非 DSH 版本线，peer/dev 仍为 `4.0.5`。rc.2 在 engines 范围内，但不满足这些 DSH peers；保留既有 rc.2 组合加载记录不等于在 rc.2 上跑过本 bundle 行为测试。放宽加载范围也不是全部 0.2.x 的实机兼容保证，升级后仍需复核 `PiAiAdapter` 契约。共享实例由 profile 的 `autoInstallPeers: false` 使用宿主副本；`@deepseek-ai/schemastery` 与 `@earendil-works/pi-ai` 保持 `dependencies`。源码声明、精确 dev 满足 peer（`includePrerelease: true`）及 unused peer 由根 `pnpm lint` 检查；Cordis 只经 `ctx` 使用的宿主契约是显式例外，`ctx.get(...)` 的服务名查找不推导 npm 依赖。范围边界与静态检查限制见[依赖策略](<../docs/dependency-policy.md>)。
 - **错误码与宿主一致。** 插件不再自带 `@deepseek-ai/dsh-llm` 副本，`LlmError` 就是宿主使用的同一个类实例，`HarnessError` 判定正常；此前的 UNKNOWN 降级不再出现。

@@ -87,13 +87,13 @@ test('hides results if Git output exceeds the configured limit', async t => {
   assert.deepEqual(await readGithubLinks(repo), [])
 })
 
-function endpoint({ get, decide }) {
+function endpoint({ get, decide, mainDirectory }) {
   let route
   const principal = { kind: 'owner' }
   apply({
     connection: { browserPeer: { principal }, fetch: { register: registration => { route = registration } } },
     remoteAccess: { decide },
-    workspaceRegistry: { get },
+    workspaceRegistry: { get, environments: { mainDirectory } },
   })
   assert.equal(route.path, '/api/github-link')
   assert.deepEqual(route.methods, ['GET'])
@@ -106,13 +106,13 @@ test('authorizes the specific workspace before resolving its registered path', a
   const calls = []
   const get = id => {
     calls.push(['get', id])
-    return id === 'allowed' ? { path: repo } : undefined
+    return id === 'allowed' ? { defaultEnvironmentId: 'env-1' } : undefined
   }
   const decide = request => {
     calls.push(['decide', request])
     return { kind: request.args.workspaceId === 'denied' ? 'deny' : 'allow' }
   }
-  const fetch = endpoint({ get, decide })
+  const fetch = endpoint({ get, decide, mainDirectory: id => id === 'env-1' ? repo : undefined })
   const response = await fetch('workspaceId=allowed')
   assert.equal(response.status, 200)
   assert.equal(response.headers.get('cache-control'), 'no-store')

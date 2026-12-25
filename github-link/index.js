@@ -4,7 +4,7 @@ export const inject = ['connection', 'remoteAccess', 'workspaceRegistry']
 export const ROUTE_PATH = '/api/github-link'
 
 export function apply(ctx) {
-  // rc.3's shared Connection Fetch dispatcher authenticates the request and
+  // The shared Connection Fetch dispatcher authenticates the request and
   // admits only its owner Peer to exact Fetch routes, before invoking us.
   ctx.connection.fetch.register({
     path: ROUTE_PATH,
@@ -33,7 +33,8 @@ async function respond(ctx, request) {
 
   const workspace = ctx.workspaceRegistry.get(workspaceId)
   if (!workspace) return json({ error: 'workspace not found' }, 404)
-  return json({ links: await readGithubLinks(workspace.path, request.signal) })
+  const directory = ctx.workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)
+  return json({ links: await readGithubLinks(directory, request.signal) })
 }
 
 function json(body, status = 200) {

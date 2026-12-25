@@ -14,4 +14,4 @@
 
 - `packages/client/connection/src/rpc-host.ts`：`registerFetchRoute` 注册精确路由，分发时拒绝非 owner。只有在此前提下，[index.js](index.js) 的 `respond` 才能用 `browserPeer.principal` 代表调用者。若上游放宽准入，须先改为取实际请求身份。
 - `packages/api/remote-access/src/index.ts`：`RemoteAccessService.decide` 对指定工作区检查 `github-link/links`，仅 `allow` 继续。
-- `packages/workspace/workspace/src/index.ts`：`WorkspaceRegistry.get` 解析工作区。交给 [remotes.js](remotes.js) 的 `readGithubLinks` 的目录来自注册记录的 `path`，不能改用进程当前目录。
+- `packages/workspace/workspace/src/index.ts`：`WorkspaceRegistry.get` 解析工作区。按 `packages/workspace/workspace/src/types.ts` 的契约，用 `workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)` 取得默认环境主目录，交给 [remotes.js](remotes.js) 的 `readGithubLinks`，不能改用进程当前目录。

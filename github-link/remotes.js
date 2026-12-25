@@ -24,20 +24,24 @@ export function parseGithubLinks(stdout) {
     const [, owner, repoWithSuffix] = match
     const repo = repoWithSuffix.replace(/\.git$/i, '')
     if (!repo || repo === '.' || repo === '..' || repo.length > 100) continue
-    candidates.push({ remote, repository: `${owner}/${repo}` })
+    candidates.push({ remotes: [remote], repository: `${owner}/${repo}` })
   }
 
   // Stable sort preserves config order when one remote has multiple URLs.
-  candidates.sort((a, b) => a.remote === b.remote ? 0
-    : a.remote === 'origin' || (b.remote !== 'origin' && a.remote < b.remote) ? -1 : 1)
+  candidates.sort(({ remotes: [a] }, { remotes: [b] }) => a === b ? 0
+    : a === 'origin' || (b !== 'origin' && a < b) ? -1 : 1)
+  return mergeGithubLinks(candidates)
+}
+
+export function mergeGithubLinks(candidates) {
 
   const targets = new Map()
-  for (const { remote, repository } of candidates) {
+  for (const { remotes, repository } of candidates) {
     const key = repository.toLowerCase()
     if (!targets.has(key)) {
       targets.set(key, { repository, url: `https://github.com/${repository}`, remotes: new Set() })
     }
-    targets.get(key).remotes.add(remote)
+    for (const remote of remotes) targets.get(key).remotes.add(remote)
   }
   return [...targets.values()].map(link => ({ ...link, remotes: [...link.remotes] }))
 }

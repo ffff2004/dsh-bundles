@@ -123,8 +123,10 @@ window.__ModuleLoader__.load({
       inject: ['locale', 'slots'],
       apply(ctx) {
         function GithubLink({ sessionId, useWorkspaces, t }) {
-          const workspaceId = useWorkspaces(state => state.items.find(item => item.sessionIds.includes(sessionId))?.workspaceId)
-          return workspaceId ? h(Repositories, { key: workspaceId, workspaceId, t }) : null
+          const workspace = useWorkspaces(state => state.items.find(item => item.sessionIds.includes(sessionId)))
+          if (!workspace) return null
+          const { workspaceId, updatedAt } = workspace
+          return h(Repositories, { key: JSON.stringify([workspaceId, updatedAt]), workspaceId, t })
         }
         ctx.effect(() => ctx.locale.register(NS, {
           en: { open: 'GitHub repository', choose: 'GitHub repository picker', newTab: 'Opens in a new tab' },

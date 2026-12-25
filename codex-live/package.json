@@ -28,22 +28,21 @@
       "inject": ["@deepseek-ai/dsh-client-ui-settings-general"]
     }
   },
-  "engines": { "dsh": ">=0.2.1-rc.2 <0.3.0-0" },
+  "engines": { "dsh": ">=0.4.0-alpha.1 <0.5.0-0" },
   "scripts": { "test": "node --test" },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "4.0.5",
-    "@deepseek-ai/dsh-launch-environment": ">=0.2.1-rc.3 <0.3.0-0",
-    "@deepseek-ai/dsh-llm": ">=0.2.1-rc.3 <0.3.0-0",
-    "@deepseek-ai/dsh-llm-pi-ai": ">=0.2.1-rc.3 <0.3.0-0"
+    "@deepseek-ai/cordis": "4.2.2-alpha.3",
+    "@deepseek-ai/dsh-llm": ">=0.4.0-alpha.1 <0.5.0-0",
+    "@deepseek-ai/dsh-llm-pi-ai": ">=0.4.0-alpha.1 <0.5.0-0"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "4.0.5",
-    "@deepseek-ai/dsh-launch-environment": "0.2.1-rc.3",
-    "@deepseek-ai/dsh-llm": "0.2.1-rc.3",
-    "@deepseek-ai/dsh-llm-pi-ai": "0.2.1-rc.3"
+    "@deepseek-ai/cordis": "4.2.2-alpha.3",
+    "@deepseek-ai/dsh-llm": "0.4.0-alpha.1",
+    "@deepseek-ai/dsh-llm-pi-ai": "0.4.0-alpha.1"
   },
   "dependencies": {
+"@deepseek-ai/dsh-launch-environment": "0.4.0-alpha.1",
     "@deepseek-ai/schemastery": "3.18.5",
-    "@earendil-works/pi-ai": "1.3.0"
+    "@earendil-works/pi-ai": "1.11.0"
   }
 }

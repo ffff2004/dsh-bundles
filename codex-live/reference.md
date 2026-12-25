@@ -2,7 +2,7 @@
 
 <!-- sync:reference -->
 
-按 [README 兼容性](README.md#兼容性) 的实现与单测基准核对：DSH tag `dsh-v0.2.1-rc.3`，commit `1f81c047fc48fa190a683e469daa699857e9afe8`。
+按 [README 兼容性](README.md#兼容性) 的实现与单测基准核对：DSH tag `dsh-v0.4.0-alpha.1`，commit `e018ed8b99eca2bef24dcd5299146e4e9ab002c4`。
 
 <!-- /sync:reference -->
 

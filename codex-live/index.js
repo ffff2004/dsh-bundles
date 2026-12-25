@@ -70,6 +70,9 @@ const WATCH_DEBOUNCE_MS = 1500
  */
 const STREAM_IDLE_TIMEOUT_MS = 300_000
 const MAX_REQUEST_IMAGE_BYTES = 20 * 1024 * 1024
+const MAX_REQUEST_IMAGES = 50
+const IMAGE_OFFLOAD_COUNT_QUANTUM = 10
+const REQUEST_IMAGE_BUDGET_COUNT = 20
 const REQUEST_IMAGE_PIXEL_BUDGET = 2048 * 2048
 const REQUEST_IMAGE_MAX_BYTES = 1024 * 1024
 
@@ -189,7 +192,10 @@ export function apply(ctx, config) {
     return config.includeHidden || entry.visibility === 'list'
   }
 
-  /** The resolved profile the adapter reads; rebuilt only when the catalog changes. */
+  /**
+   * The adapter consumes resolved fields directly, bypassing provider config defaults.
+   * @returns {Omit<import('@deepseek-ai/dsh-llm-pi-ai').ResolvedPiAiProviderProfile, 'retryPolicy'>}
+   */
   const profileFor = (models) => ({
     provider: route,
     displayName: config.displayName,
@@ -199,8 +205,11 @@ export function apply(ctx, config) {
     configuredMaxTokens: new Map(),
     streamIdleTimeoutMs: STREAM_IDLE_TIMEOUT_MS,
     maxRequestImageBytes: MAX_REQUEST_IMAGE_BYTES,
+    maxRequestImages: MAX_REQUEST_IMAGES,
+    imageOffloadCountQuantum: IMAGE_OFFLOAD_COUNT_QUANTUM,
+    requestImageBudgetCount: REQUEST_IMAGE_BUDGET_COUNT,
     requestImagePixelBudget: REQUEST_IMAGE_PIXEL_BUDGET,
-    requestImageMaxBytes: REQUEST_IMAGE_MAX_BYTES,
+    maxImageBytes: REQUEST_IMAGE_MAX_BYTES,
   })
 
   /** Build the route's models from the codex cache, the installed catalog, and this row's config. */

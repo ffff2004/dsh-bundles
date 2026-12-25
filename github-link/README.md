@@ -3,14 +3,15 @@
 点击 DSH Web 会话右上角的 GitHub 图标，打开当前 workspace 的 GitHub 仓库。
 
 - 没有 `github.com` remote 时不显示入口；只有一个不同的 GitHub 仓库时直接打开。
-- 有多个仓库时显示下拉菜单，按 `owner/repo` 列出，并附上 remote 名。指向同一仓库的 remote 合并，`origin` 指向的仓库排在最前。
+- 有多个仓库时显示下拉菜单，按 `owner/repo` 列出，并附上 remote 名。按工作区的目录顺序排列，每个目录内 `origin` 优先，跨目录合并指向同一仓库的 remote。
+- 增删或调整工作区目录顺序后自动刷新。只检查各目录本身，不递归搜索子目录。
 - 链接在浏览器新标签页打开。插件只读取本地 Git 配置，不访问 GitHub API，也不读取 GitHub 登录凭据。
 
 ## 兼容性
 
 <!-- sync:compatibility -->
 
-实现和单元测试面向 DSH `0.2.2-rc.3`。已在 `0.2.2-rc.3`、`0.2.2-rc.5` 上实测可用。
+实现和单元测试面向 DSH `0.4.0-alpha.1`。暂无实测记录。
 
 <!-- /sync:compatibility -->
 

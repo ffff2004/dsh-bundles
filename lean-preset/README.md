@@ -9,8 +9,9 @@
 | `lean-ptc` | 轻量 PTC 模式 | 与 lean 相同的基础能力，通过 `run_code` 与工具 SDK 进行程序化工具调用 |
 
 ## 共同能力
+- 支持 `glob` 和 `grep` 搜索。默认至少间隔 10 分钟向会话历史注入一次时间读数，包含当前时间和请求时区信息。
 
-- 挂载 `@deepseek-ai/dsh-tool-office`，加载 `office` Skill 后可使用文档渲染、转换和重算工具。
+- 挂载 `@deepseek-ai/dsh-tool-document`，加载 `office` Skill 后可使用文档渲染、转换和重算工具。
 - 提供一次性 Shell、文件读写（含多文件 `apply_patch`）、结构化提问（`ask_user_question`）、Skills、Web、后台任务、定时任务与 subagent 工具。
 - 加载用户全局及项目目录链中的 `AGENTS.md` 指令。
 
@@ -25,21 +26,21 @@
 
 ## 轻量 PTC 模式
 
-`lean-ptc` 通过 `{{lean_ptc}}` 引用 DSH 执行器在本次组装时生成的 `tools:ptc-only` 和 `tools:sdk`，不引入其他提示章节。任一章节缺失或为空时，提示组装会报错并指出章节名。
+`lean-ptc` 通过 `{{lean_ptc}}` 引用 DSH 根注册表在本次组装时生成的 `tools:ptc-only` 和 `tools:sdk`，不引入其他提示章节。任一章节缺失或为空时，提示组装会报错并指出章节名。
 
 - 模型通过 `run_code` 中的 `await tools.read(...)` 等 SDK 绑定调用工具，不能直接调用 SDK 工具名。
 - 宿主必须已挂载 `@deepseek-ai/dsh-ptc-runtime-node` 提供 `ptcRuntime`；缺失时不会进入 PTC 模式。工具注册表和运行时仍由 Host 提供。
 
 ## 使用
 
-通过 Harness Plugin Manager 安装本目录，然后在新会话中选择“轻量模式”“轻量创造模式”或“轻量 PTC 模式”。包名为 `@ffff2004-dsh-packages/lean-preset`。更新 bundle 后，已有会话保留原 preset 版本，新建会话使用新版本。
+通过 Harness Plugin Manager 安装本目录，然后在新会话中选择“轻量模式”“轻量创造模式”或“轻量 PTC 模式”。包名为 `@ffff2004-dsh-packages/lean-preset`。跨 DSH 基线升级后请新建会话，旧预设引用的插件可能已被移除。
 
-此 bundle 依赖宿主提供工具注册表、Shell 执行器、文件系统及权限等服务。升级 DSH 后，应重新验证系统提示与工具装配。
+此 bundle 依赖宿主提供工具注册表、Shell 根注册表、文件系统及权限等服务。升级 DSH 后，应重新验证系统提示与工具装配。
 
 ## 兼容性
 
 <!-- sync:compatibility -->
 
-实现和单元测试面向 DSH `0.2.2-rc.3`。已在 `0.2.2-rc.1`、`0.2.2-rc.3`、`0.2.2-rc.5` 上实测可用。
+实现和单元测试面向 DSH `0.4.0-alpha.1`。暂无实测记录。
 
 <!-- /sync:compatibility -->

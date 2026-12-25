@@ -10,7 +10,7 @@
     "directory": "github-link"
   },
   "description": "Open the active workspace's GitHub repositories from the DSH Web conversation header.",
-  "engines": { "dsh": ">=0.2.2-rc.3 <0.3.0-0" },
+  "engines": { "dsh": ">=0.4.0-alpha.1 <0.5.0-0" },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",

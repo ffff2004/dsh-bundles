@@ -1,4 +1,4 @@
-import { readGithubLinks } from './remotes.js'
+import { mergeGithubLinks, readGithubLinks } from './remotes.js'
 
 export const inject = ['connection', 'remoteAccess', 'workspaceRegistry']
 export const ROUTE_PATH = '/api/github-link'
@@ -33,8 +33,13 @@ async function respond(ctx, request) {
 
   const workspace = ctx.workspaceRegistry.get(workspaceId)
   if (!workspace) return json({ error: 'workspace not found' }, 404)
-  const directory = ctx.workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)
-  return json({ links: await readGithubLinks(directory, request.signal) })
+  const environment = ctx.workspaceRegistry.environments.get(workspace.defaultEnvironmentId)
+  const links = []
+  for (const resource of environment?.resources ?? []) {
+    if (request.signal.aborted) break
+    if (resource.kind === 'dir') links.push(...await readGithubLinks(resource.path, request.signal))
+  }
+  return json({ links: mergeGithubLinks(links) })
 }
 
 function json(body, status = 200) {

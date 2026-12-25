@@ -87,13 +87,13 @@ test('hides results if Git output exceeds the configured limit', async t => {
   assert.deepEqual(await readGithubLinks(repo), [])
 })
 
-function endpoint({ get, decide, mainDirectory }) {
+function endpoint({ get, decide, getEnvironment }) {
   let route
   const principal = { kind: 'owner' }
   apply({
     connection: { browserPeer: { principal }, fetch: { register: registration => { route = registration } } },
     remoteAccess: { decide },
-    workspaceRegistry: { get, environments: { mainDirectory } },
+    workspaceRegistry: { get, environments: { get: getEnvironment } },
   })
   assert.equal(route.path, '/api/github-link')
   assert.deepEqual(route.methods, ['GET'])
@@ -112,7 +112,7 @@ test('authorizes the specific workspace before resolving its registered path', a
     calls.push(['decide', request])
     return { kind: request.args.workspaceId === 'denied' ? 'deny' : 'allow' }
   }
-  const fetch = endpoint({ get, decide, mainDirectory: id => id === 'env-1' ? repo : undefined })
+  const fetch = endpoint({ get, decide, getEnvironment: id => id === 'env-1' ? { resources: [{ kind: 'dir', path: repo }] } : undefined })
   const response = await fetch('workspaceId=allowed')
   assert.equal(response.status, 200)
   assert.equal(response.headers.get('cache-control'), 'no-store')
@@ -144,4 +144,19 @@ test('never accepts supplied paths, missing/blank IDs, or ambiguous query parame
     'path=%2Ftmp', 'workspaceId=id&path=%2Ftmp', 'workspaceId=id&workspaceId=other']) {
     assert.equal((await fetch(query)).status, 400, query)
   }
+})
+
+test('lists registered directories in order, skipping non-repos and merging common targets', async t => {
+  const first = fixture(t)
+  const second = fixture(t)
+  second.git('config', 'remote.origin.url', 'https://github.com/other/project')
+  second.git('config', 'remote.shared.url', 'https://github.com/Owner/Repo')
+  const resources = [first.repo, first.unrelated, second.repo].map(path => ({ kind: 'dir', path }))
+  const fetch = endpoint({
+    decide: () => ({ kind: 'allow' }),
+    get: () => ({ defaultEnvironmentId: 'env' }),
+    getEnvironment: () => ({ resources }),
+  })
+  const result = await fetch('workspaceId=multi')
+  assert.deepEqual(await result.json(), { links: [link('owner/repo', 'origin', 'shared'), link('other/project', 'origin')] })
 })

@@ -29,7 +29,9 @@ function setup(fetch) {
       register({ name, id }, render) { assert.equal(name, slot); assert.equal(id, 'workspace-github-link'); Component = render },
     },
   })
-  return sessionId => React.createElement(Component, { sessionId, useWorkspaces: select => select(tree), t: key => key })
+  return (sessionId, changes) => React.createElement(Component, {
+    sessionId, useWorkspaces: select => select({ items: [{ ...tree.items[0], ...changes }, tree.items[1]] }), t: key => key,
+  })
 }
 
 async function mount(t, view) {
@@ -97,4 +99,14 @@ test('a late response from the previous workspace cannot replace the new entry',
   assert.equal(signal.aborted, true)
   await renderer.act(async () => resolveOld(response(fork)))
   assert.equal(ui.root.findByType('a').props.href, upstream.url)
+})
+
+test('refreshes links when the current workspace environment changes', async t => {
+  let links = [fork]
+  const view = setup(async () => response(...links))
+  const ui = await mount(t, view('one'))
+  assert.equal(ui.root.findByType('a').props.href, fork.url)
+  links = [fork, upstream]
+  await renderer.act(async () => ui.update(view('one', { updatedAt: '2026-12-26T00:00:00Z' })))
+  assert.deepEqual(ui.root.findAllByType('a').map(a => a.props.href), [fork.url, upstream.url])
 })

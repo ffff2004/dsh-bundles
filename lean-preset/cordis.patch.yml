@@ -1,15 +1,4 @@
-# The `lean`, `lean-cordis`, and `lean-ptc` presets as a bundle patch: independent
-# declarations mounted by the preset registry in the profile's composition.
-#
-# Each preset uses its prefix as the entire prompt. The skill catalog
-# and workspace instructions still arrive separately as pre-step messages.
-#
-# Plane rule: most rows below contribute to HOST registries (`systemPrompt`,
-# `tools`, `skills`) without publishing services and need no `isolate` realm.
-# The compaction group isolates its service providers and consumers together.
-# The host composition keeps the registries themselves and the `shell` executor,
-# `shell-env`, `fs`, `web`, `skills`, `attachments`, and sandbox/approval
-# services these rows consume.
+# Complete personas suppress other sections; ptc-prompt restores only PTC guidance and SDK.
 - insert:
     - id: preset-lean
       name: '@deepseek-ai/dsh-agent-preset'
@@ -19,84 +8,33 @@
         description: 精简系统提示与一次性 bash，外加文件读写、交互提问、Skills、Web、后台任务、定时提醒与委派工具。
         order: 5
         plugins:
-          # ── identity and workspace instructions ───────────────────────────
-
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
               complete: true
               prefix: You are a helpful assistant powered by the {{model}} model.
-
-          # Workspace instructions: the user-global `$DSH_HOME/AGENTS.md` followed
-          # by the project chain down to the session working directory. The
-          # baseline reaches the model as a conversation message injected in the
-          # pre-step waterfall, not as a prompt section or a runtime context, so
-          # the persona row above neither contributes nor suppresses it. The byte
-          # budget caps the whole rendered chain; broader files are omitted
-          # before the most specific one is truncated.
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
               maxBytes: 65536
-
-          # ── shell ─────────────────────────────────────────────────────────
-
-          # The `standard` one-shot `bash` tool: every call runs in a fresh shell
-          # against the HOST `shell` executor (`bash-sandbox`), `shell-env`, and
-          # the sandbox and approval stack. Both rows register into this agent's
-          # scoped catalog and publish nothing, so they sit loose — a realm here
-          # would hide the host registry they resolve.
+          - id: time-context
+            name: "@deepseek-ai/dsh-time-context"
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'
-
           - id: tool-pwsh
             name: '@deepseek-ai/dsh-tool-pwsh'
             disabled: !!js process.platform !== 'win32'
-
-          # `description` is hidden by the profile's Host-wide
-          # @ffff2004-dsh-packages/shell-description plugin, not a preset-local adapter.
-
-          # ── filesystem ────────────────────────────────────────────────────
-
-          # `fs`, its policy, and `attachments` stay in the host composition.
-          # This row only registers into the host `tools` registry and provides
-          # nothing, so it needs no realm. `read_image` registers while that
-          # `attachments` service is present. `apply_patch` is opt-in upstream
-          # (defaults to false) and registers beside `edit`; it reuses the same
-          # sandbox and approval stack as the other mutating tools.
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: "@deepseek-ai/dsh-tool-fs-search"
             config:
-              applyPatch: true
-
-          # ── background jobs ───────────────────────────────────────────────
-
-          # The job registry stays on the host plane and tracks each job's owning
-          # agent. This row provides the job controller, job_output/job_list/
-          # job_kill, and completion delivery. The controller is required for
-          # bash's explicit run_in_background, not for managed subagent activations.
+              sampleOverCapGlobResults: false
           - id: tool-jobs
             name: '@deepseek-ai/dsh-tool-jobs'
-
-          # ── reminders ─────────────────────────────────────────────────────
-
-          # The host `schedule` service owns persistence and delivery. This row
-          # only registers the schedule tools in the preset scope; it stays inert
-          # without that service. Delegated children cannot use reminders, even
-          # when their preset includes these tools.
           - id: tool-schedule
             name: '@deepseek-ai/dsh-tool-schedule'
-
-          # ── context compaction ────────────────────────────────────────────
-
-          # Unlike every row above, this block DOES publish services, so it must
-          # be one `cordis:group` with an `isolate` realm: `compaction-basic`
-          # provides `compaction`, `tool-result-pruner` provides
-          # `toolResultPruner`, and `command-compact` consumes `compaction` — so
-          # the provider and its consumer share one realm. Mounted loose, the
-          # mount audit rejects the preset for publishing a process-global
-          # service, and a second session would collide with the first.
           - id: compaction
             name: cordis:group
             group: true
@@ -114,51 +52,17 @@
                   thresholdChars: 8192
                   headChars: 4096
                   tailChars: 1024
-
-          # ── skills ────────────────────────────────────────────────────────
-
-          # The skill REGISTRY stays host-plane and is layered per scope: these
-          # rows register into THIS preset's layer, so they need no realm.
-          # `skill-filesystem` contributes local-root discovery for this agent
-          # and `tool-skill` adds the catalog and loader; the merged catalog also
-          # carries whatever the deployment registered globally.
           - id: skill-filesystem
             name: '@deepseek-ai/dsh-skill-filesystem'
-
           - id: tool-skill
             name: '@deepseek-ai/dsh-tool-skill'
-
-          # ── web ───────────────────────────────────────────────────────────
-
-          # The `web` service and its search and fetch providers stay host-plane;
-          # only the model-facing tool is per-session.
           - id: tool-web
             name: '@deepseek-ai/dsh-tool-web'
             config:
               fetch: true
               searchTimeoutMs: 60000
-
-          # ── delegation ────────────────────────────────────────────────────
-
-          # The shared `subagents` service and its spawn/fork backends stay in the
-          # HOST composition. Provider names must be unique within that registry
-          # while mounted; disposal allows re-registration. These rows contribute
-          # delegation tools that resolve the host service and publish no service
-          # themselves, so they need no realm.
-          #
-          # `subagent` is the spawn provider's delegation tool, mounted once.
-          # Each delegation starts a managed activation and returns the child's
-          # identity; the subagent runtime owns result delivery and cleanup.
-          # `send_message` can continue a settled child; `interrupt_agent` requests
-          # that a running child stop. Neither depends on a background-mode switch.
-          #
-          # `modelSelection` lets the model choose the child's provider, model,
-          # and reasoning effort; `modelDiscovery` registers
-          # `list_subagent_models` for that choice. The host row that publishes
-          # `subagentModelSelection` belongs to the deployment, not here.
           - id: tool-subagent-control
             name: '@deepseek-ai/dsh-tool-subagent-control'
-
           - id: tool-subagent
             name: '@deepseek-ai/dsh-tool-subagent'
             config:
@@ -166,27 +70,12 @@
               toolName: subagent
               modelSelection: true
               modelDiscovery: true
-
-          # ── presentation ──────────────────────────────────────────────────
-
-          # `present` resolves the host `fs` and `sessionProjections`; it only
-          # registers into the host `tools` registry and provides nothing, so it
-          # sits loose — no realm.
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
-          - id: tool-office
-            name: '@deepseek-ai/dsh-tool-office'
-
-          # `ask_user_question` consumes the host `userQuestions` service and
-          # needs a UI answerer to settle; without one it fails immediately
-          # instead of hanging. This preset mounts no plan mode, and host
-          # approvals reach `userQuestions` independently of this row.
+          - id: tool-document
+            name: '@deepseek-ai/dsh-tool-document'
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
-
-    # Independent declaration: keep its base rows aligned with `lean` above.
-    # Only Cordis inspection, official development skills, and plugin management
-    # are added; Host services and permission policy remain deployment-owned.
     - id: preset-lean-cordis
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -204,6 +93,8 @@
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
               maxBytes: 65536
+          - id: time-context
+            name: "@deepseek-ai/dsh-time-context"
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'
@@ -212,8 +103,10 @@
             disabled: !!js process.platform !== 'win32'
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: "@deepseek-ai/dsh-tool-fs-search"
             config:
-              applyPatch: true
+              sampleOverCapGlobResults: false
           - id: tool-jobs
             name: '@deepseek-ai/dsh-tool-jobs'
           - id: tool-schedule
@@ -238,7 +131,6 @@
           - id: skill-filesystem
             name: '@deepseek-ai/dsh-skill-filesystem'
             config:
-              # Append official skills; preserve default project and user roots.
               customSkillDirs:
                 - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
           - id: tool-skill
@@ -259,21 +151,18 @@
               modelDiscovery: true
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
-          - id: tool-office
-            name: '@deepseek-ai/dsh-tool-office'
+          - id: tool-document
+            name: '@deepseek-ai/dsh-tool-document'
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
           - id: tool-cordis
             name: '@deepseek-ai/dsh-tool-cordis'
-          # Management tools require a profile and retain normal approval rules.
           - id: tool-plugin-manager
             name: '@deepseek-ai/dsh-plugin-manager/tools'
             disabled: !!js "!ctx.get('profileContext')"
           - id: tool-plugin-market
             name: '@deepseek-ai/dsh-plugin-market/tools'
             disabled: !!js "!ctx.get('profileContext')"
-
-    # ptc-prompt exposes the executor's instructions and SDK as one variable.
     - id: preset-lean-ptc
       name: '@deepseek-ai/dsh-agent-preset'
       config:
@@ -294,6 +183,8 @@
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
               maxBytes: 65536
+          - id: time-context
+            name: "@deepseek-ai/dsh-time-context"
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
             disabled: !!js process.platform === 'win32'
@@ -302,8 +193,10 @@
             disabled: !!js process.platform !== 'win32'
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: "@deepseek-ai/dsh-tool-fs-search"
             config:
-              applyPatch: true
+              sampleOverCapGlobResults: false
           - id: tool-jobs
             name: '@deepseek-ai/dsh-tool-jobs'
           - id: tool-schedule
@@ -345,12 +238,11 @@
               modelDiscovery: true
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
-          - id: tool-office
-            name: '@deepseek-ai/dsh-tool-office'
+          - id: tool-document
+            name: '@deepseek-ai/dsh-tool-document'
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
-          # Requires the Host's ptcRuntime; do not isolate or provide it here.
-          - id: tool-executor-ptc
-            name: '@deepseek-ai/dsh-tool-executor-ptc'
+          - id: tool-registry-ptc
+            name: '@deepseek-ai/dsh-tool-registry-ptc'
           - id: ptc-prompt
             name: '@ffff2004-dsh-packages/lean-preset/ptc-prompt'

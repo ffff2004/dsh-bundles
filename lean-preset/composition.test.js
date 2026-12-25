@@ -9,7 +9,7 @@ import * as Persona from '@deepseek-ai/dsh-persona'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import { Config as skillFilesystemConfig } from '@deepseek-ai/dsh-skill-filesystem'
 import SystemPrompt, { renderPrompt } from '@deepseek-ai/dsh-system-prompt'
-import { Config as toolFsConfig } from '@deepseek-ai/dsh-tool-fs'
+import { Config as searchConfig } from '@deepseek-ai/dsh-tool-fs-search'
 import { Config as toolSubagentConfig } from '@deepseek-ai/dsh-tool-subagent'
 import { Config as toolWebConfig } from '@deepseek-ai/dsh-tool-web'
 import Schema from '@deepseek-ai/schemastery'
@@ -24,7 +24,7 @@ assert.deepEqual(document.warnings, [])
 const patches = document.toJS()
 const declarations = patches.flatMap(patch => patch.insert ?? [])
 const preset = id => declarations.find(row => row.config.id === id)
-const ptcExecutorName = '@deepseek-ai/dsh-tool-executor-ptc'
+const ptcRegistryName = '@deepseek-ai/dsh-tool-registry-ptc'
 const ptcPromptName = '@ffff2004-dsh-packages/lean-preset/ptc-prompt'
 
 function checkIds(rows) {
@@ -57,22 +57,23 @@ test('all lean presets use complete personas', () => {
   }
 })
 
-test('lean-ptc differs from lean only in prompt assembly and the PTC executor', () => {
+test('lean-ptc differs from lean only in prompt assembly and the PTC registry', () => {
   const base = structuredClone(preset('lean').config.plugins)
   base.find(row => row.id === 'persona').config.prefix += '\n\n{{lean_ptc}}'
   const ptc = preset('lean-ptc').config.plugins
   assert.deepEqual(ptc, [...base,
-    { id: 'tool-executor-ptc', name: ptcExecutorName },
+    { id: 'tool-registry-ptc', name: ptcRegistryName },
     { id: 'ptc-prompt', name: ptcPromptName },
   ])
   for (const id of ['lean', 'lean-cordis']) {
-    assert.equal(preset(id).config.plugins.some(row => [ptcExecutorName, ptcPromptName].includes(row.name)), false)
+    assert.equal(preset(id).config.plugins.some(row => [ptcRegistryName, ptcPromptName].includes(row.name)), false)
   }
 })
 
-test('lean-ptc renders only the persona and current executor sections in its own scope', async t => {
+test('lean-ptc renders only the persona and current registry sections in its own scope', async t => {
   const ctx = new Context()
   t.after(() => ctx.fiber.dispose())
+  ctx.provide('sessionProjections', { register: async () => ({}) })
   await ctx.plugin(SystemPrompt, {})
   ctx.systemPrompt.variable('model', () => 'Test')
   ctx.systemPrompt.section({ name: 'other', order: 10, text: 'Unrelated guidance' })
@@ -93,20 +94,24 @@ test('lean-ptc renders only the persona and current executor sections in its own
   }
 })
 
-test('all lean presets mount Office tools', () => {
-  for (const { config } of declarations) {
-    assert.equal(config.plugins.find(row => row.id === 'tool-office')?.name, '@deepseek-ai/dsh-tool-office', config.id)
-  }
+test('lean-cordis only adds official skills and Cordis management', () => {
+  const base = structuredClone(preset('lean').config.plugins)
+  const plugins = preset('lean-cordis').config.plugins
+  const skills = plugins.find(row => row.id === 'skill-filesystem')
+  assert.match(skills.config.customSkillDirs[0].__jsExpr, /dsh-agent-preset/)
+  base.find(row => row.id === 'skill-filesystem').config = skills.config
+  assert.deepEqual(plugins.slice(0, base.length), base)
+  assert.deepEqual(plugins.slice(base.length).map(row => row.name), [
+    '@deepseek-ai/dsh-tool-cordis', '@deepseek-ai/dsh-plugin-manager/tools', '@deepseek-ai/dsh-plugin-market/tools',
+  ])
 })
 
-test('rows removed for DSH 0.2.2 stay removed', () => {
-  for (const row of declarations) {
-    const plugins = row.config.plugins
-    assert.equal(plugins.some(plugin => plugin.name === '@deepseek-ai/dsh-tool-subagent-control/list-agents'), false)
-    assert.equal(plugins.some(plugin => plugin.id === 'tool-subagent-list-agents'), false)
-    assert.equal(plugins.some(plugin => plugin.name === '@ffff2004-dsh-packages/lean-preset/tool-order'), false)
-    const subagent = plugins.find(plugin => plugin.name === '@deepseek-ai/dsh-tool-subagent')
-    assert.equal('modelSelectionSettings' in subagent.config, false)
+test('all lean presets provide time, search, documents and model selection', () => {
+  for (const { config: { plugins } } of declarations) {
+    for (const id of ['time-context', 'tool-fs-search', 'tool-document']) {
+      assert.equal(plugins.find(row => row.id === id)?.name, `@deepseek-ai/dsh-${id}`)
+    }
+    const subagent = plugins.find(row => row.id === 'tool-subagent')
     assert.equal(subagent.config.modelSelection, true)
     assert.equal(subagent.config.modelDiscovery, true)
   }
@@ -129,7 +134,7 @@ const configSchemas = new Map([
   ['@deepseek-ai/dsh-agent-instructions', agentInstructionsConfig],
   ['@deepseek-ai/dsh-persona', Persona.Config],
   ['@deepseek-ai/dsh-skill-filesystem', skillFilesystemConfig],
-  ['@deepseek-ai/dsh-tool-fs', toolFsConfig],
+  ['@deepseek-ai/dsh-tool-fs-search', searchConfig],
   ['@deepseek-ai/dsh-tool-subagent', toolSubagentConfig],
   ['@deepseek-ai/dsh-tool-web', toolWebConfig],
 ])

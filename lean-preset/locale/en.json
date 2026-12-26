@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Lean agent presets",
-    "description": "Lightweight lean, lean-cordis, and lean-ptc presets, with optional Cordis development or programmatic tool calling."
+    "description": "Four lightweight agent presets with optional Cordis development, programmatic tool calling, or both."
   }
 }

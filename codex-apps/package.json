@@ -1,0 +1,26 @@
+{
+  "name": "@ffff2004-dsh-packages/codex-apps",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "homepage": "https://github.com/ffff2004/dsh-bundles/tree/main/codex-apps",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ffff2004/dsh-bundles.git",
+    "directory": "codex-apps"
+  },
+  "description": "Access Sound and Video Understanding from DSH using your local Codex CLI.",
+  "meta": {
+    "title": "Codex Apps",
+    "description": "Access Sound and Video Understanding from DSH using your local Codex CLI."
+  },
+  "engines": { "dsh": ">=0.4.0-alpha.1 <0.5.0-0" },
+  "exports": {
+    ".": "./index.js",
+    "./tools": "./tools.js",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "scripts": { "test": "node --test" },
+  "dependencies": { "@deepseek-ai/schemastery": "3.18.5" },
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } }
+}

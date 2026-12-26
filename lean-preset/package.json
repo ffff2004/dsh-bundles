@@ -12,7 +12,7 @@
   "engines": { "dsh": ">=0.4.0-alpha.1 <0.5.0-0" },
   "meta": {
     "title": "Lean agent presets",
-    "description": "Declares lean, lean-cordis, and lean-ptc presets: lightweight tools with optional Cordis development or programmatic tool calling."
+    "description": "Four lightweight agent presets with optional Cordis development, programmatic tool calling, or both."
   },
   "exports": {
     "./ptc-prompt": "./ptc-prompt.js",

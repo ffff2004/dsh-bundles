@@ -35,10 +35,10 @@ function checkIds(rows) {
   }
 }
 
-test('only inserts three independent preset declarations, without changing defaults', () => {
+test('only inserts four independent preset declarations, without changing defaults', () => {
   assert.equal(patches.length, 1)
   assert.deepEqual(Object.keys(patches[0]), ['insert'])
-  assert.deepEqual(declarations.map(row => row.config.id), ['lean', 'lean-cordis', 'lean-ptc'])
+  assert.deepEqual(declarations.map(row => row.config.id), ['lean', 'lean-cordis', 'lean-ptc', 'lean-cordis-ptc'])
   checkIds(declarations)
   for (const row of declarations) {
     assert.equal(row.name, '@deepseek-ai/dsh-agent-preset')
@@ -49,6 +49,7 @@ test('only inserts three independent preset declarations, without changing defau
   assert.equal(preset('lean').config.order, 5)
   assert.equal(preset('lean-cordis').config.order, 6)
   assert.equal(preset('lean-ptc').config.order, 7)
+  assert.equal(preset('lean-cordis-ptc').config.order, 8)
 })
 
 test('all lean presets use complete personas', () => {
@@ -57,15 +58,15 @@ test('all lean presets use complete personas', () => {
   }
 })
 
-test('lean-ptc differs from lean only in prompt assembly and the PTC registry', () => {
-  const base = structuredClone(preset('lean').config.plugins)
-  base.find(row => row.id === 'persona').config.prefix += '\n\n{{lean_ptc}}'
-  const ptc = preset('lean-ptc').config.plugins
-  assert.deepEqual(ptc, [...base,
-    { id: 'tool-registry-ptc', name: ptcRegistryName },
-    { id: 'ptc-prompt', name: ptcPromptName },
-  ])
+test('PTC variants only change prompt assembly and the tool registry', () => {
   for (const id of ['lean', 'lean-cordis']) {
+    const base = structuredClone(preset(id).config.plugins)
+    base.find(row => row.id === 'persona').config.prefix += '\n\n{{lean_ptc}}'
+    const ptc = preset(`${id}-ptc`).config.plugins
+    assert.deepEqual(ptc, [...base,
+      { id: 'tool-registry-ptc', name: ptcRegistryName },
+      { id: 'ptc-prompt', name: ptcPromptName },
+    ])
     assert.equal(preset(id).config.plugins.some(row => [ptcRegistryName, ptcPromptName].includes(row.name)), false)
   }
 })
@@ -147,7 +148,7 @@ const prunerName = '@deepseek-ai/dsh-compaction-tool-result-pruner'
 // reviewed and added here rather than escaping validation. Entries are full row
 // labels (preset plus nested group path), so nested rows cannot collide with a
 // same-id row elsewhere.
-const loaderExpressionRows = new Set(['lean-cordis/skill-filesystem'])
+const loaderExpressionRows = new Set(['lean-cordis/skill-filesystem', 'lean-cordis-ptc/skill-filesystem'])
 
 function hasLoaderExpression(value) {
   if (Array.isArray(value)) return value.some(hasLoaderExpression)
@@ -253,7 +254,7 @@ test('every mounted preset config row is accepted by its upstream schema', () =>
   )
 
   const skipped = new Set()
-  for (const presetId of ['lean', 'lean-cordis', 'lean-ptc']) {
+  for (const presetId of ['lean', 'lean-cordis', 'lean-ptc', 'lean-cordis-ptc']) {
     for (const { row, label } of rowsWithConfig(preset(presetId).config.plugins, presetId)) {
       const where = `${label} (${row.name})`
       const schema = configSchemas.get(row.name)

@@ -8,7 +8,7 @@
 
 <!-- sync:compatibility -->
 
-实现和单元测试面向 DSH `0.4.0-alpha.1`。暂无实测记录。
+实现和单元测试面向 DSH `0.4.0-alpha.1`。已在 `0.4.0-alpha.1` 上实测可用。
 
 <!-- /sync:compatibility -->
 

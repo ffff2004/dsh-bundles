@@ -1,5 +1,15 @@
 # @ffff2004-dsh-packages/shell-description
 
+## 2.0.0
+
+### Major Changes
+
+- cf6a547: 请先升级至 DSH `>=0.4.0-alpha.1 <0.5.0-0`，旧宿主请在市场选择兼容的历史版本。仅隐藏模型参数，不再生成命令描述。
+
+### Patch Changes
+
+- 94bd4f1: 更新插件的中文简介，使市场中的功能说明与仓库首页一致。未改变运行时行为。
+
 ## 1.0.4
 
 ### Patch Changes

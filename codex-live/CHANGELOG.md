@@ -1,5 +1,15 @@
 # @ffff2004-dsh-packages/codex-live
 
+## 2.0.0
+
+### Major Changes
+
+- 74eee7f: 请先升级至 DSH `>=0.4.0-alpha.1 <0.5.0-0`，旧宿主请在市场选择兼容的历史版本。同步升级 pi-ai 至 1.11.0。修复发送图片附件或读取图片后因图片预算无效导致请求失败的问题。
+
+### Patch Changes
+
+- 94bd4f1: 为插件市场和已安装列表提供中文简介，说明如何复用本机 Codex CLI 及查看额度。
+
 ## 1.2.0
 
 ### Minor Changes

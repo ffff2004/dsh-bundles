@@ -3,6 +3,12 @@ import { dirname, join, resolve, sep } from 'node:path'
 import semver from 'semver'
 import { parse } from 'yaml'
 
+export const inject = ['codexMode', 'skills']
+
+export function apply(ctx) {
+  registerSkills(ctx, ctx.codexMode.codexHome, ctx.codexMode.config)
+}
+
 const provider = 'codex-local'
 const validName = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 

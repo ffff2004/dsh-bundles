@@ -9,6 +9,7 @@ import { apply as install } from './tools.js'
 function harness(t, config = {}, services = {}) {
   const tools = new Map()
   const ctx = {
+    inject(keys, callback) { if (keys.every(key => this[key])) callback(this) },
     get: key => services[key],
     effect(fn) { t.after(fn()) },
     on() {},

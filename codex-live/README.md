@@ -23,6 +23,10 @@
 - **搜索**　模型声明支持搜索且 SDK 中没有 DSH 搜索工具时，启用托管搜索。默认使用缓存，`web_search = "live"` 允许联网，`"disabled"` 关闭托管搜索。DSH 自身的 Web 工具由宿主配置管理。
 - **媒体**　[生成、编辑图片和读取音频](docs/media.md)不依赖 Apps。内置的 [codex-apps 插件行](docs/apps.md) 默认启用，可独立关闭，提供 Sound、视频理解和本地 FFmpeg。请留意上传范围及账号额度。
 
+在 `preset-codex` 的 `plugins` 中，`codex-core` 组隔离每个预设的配置。组内 `codex-mode` 负责会话校验和请求参数，是其余三行的依赖。`codex-prompt` 负责模型指令和 PTC 工具说明，`codex-context` 添加工作目录与 AGENTS.md，`codex-skills` 添加 Codex 技能来源。关闭后两行不影响 DSH 自带的上下文和技能来源。
+
+组外的 `codex-apps-tools` 只控制本预设的 Apps 工具。要对所有预设关闭桥接，请禁用顶层 `codex-apps`。
+
 仅允许所有者在本机使用此预设。包含非所有者输入的会话须另开新会话。项目指令、技能说明和执行结果会作为请求上下文发给模型服务。**自定义 `baseUrl` 会收到登录凭据及请求内容，请只配置可信地址。**
 
 当前支持默认协作模式。进度、提问、子 Agent 和上下文压缩沿用 DSH 的机制，缺少 Codex 独立消息通道、异步提问和原生压缩协议。Linux 上用隔离的 DSH SDK 会话验证了实际命令执行和模拟模型响应。尚未完成真实模型下的整轮对照及 Windows 验证。

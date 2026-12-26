@@ -6,10 +6,13 @@ import test from 'node:test'
 import { Context } from '@deepseek-ai/cordis'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import SystemPrompt, { renderContextSnapshot, renderPrompt } from '@deepseek-ai/dsh-system-prompt'
+import * as Runtime from './runtime.js'
+import * as Workspace from './context.js'
+import * as Skills from './skills.js'
 import * as Preset from './preset.js'
 import { createModes } from './mode.js'
 
-async function fixture(t) {
+async function fixture(t, plugins = [Preset, Workspace, Skills]) {
   const home = await mkdtemp(join(tmpdir(), 'codex-mode-'))
   const ctx = new Context()
   t.after(async () => {
@@ -40,7 +43,8 @@ async function fixture(t) {
   ctx.systemPrompt.section({ name: 'tools:sdk', order: 1, text: 'exec_command()' })
   const scope = { agent: 'codex' }
   const scoped = createScope(ctx, scope).ctx
-  await scoped.plugin(Preset)
+  await scoped.plugin(Runtime)
+  for (const plugin of plugins) await scoped.plugin(plugin)
   const events = []
   const agent = { ctx: scoped, session: { id: 'test', readEvents: offset => events.slice(offset) } }
   const assemble = (model, provider = 'custom', reasoningEffort) =>
@@ -99,4 +103,23 @@ test('a subagent cannot use private Codex instructions without owner ancestry', 
   await assert.rejects(assemble('a'), /owner/)
   agents.set('parent', { session: { readEvents: () => [] } })
   assert.match(renderPrompt(await assemble('a')), /Private/)
+})
+
+test('model instructions and request settings work without workspace or skill plugins', async t => {
+  const { assemble, update, modes } = await fixture(t, [Preset])
+  update('a', 'Model guidance')
+  const result = await assemble('a')
+  assert.match(renderPrompt(result), /Model guidance/)
+  assert.doesNotMatch(renderContextSnapshot(result), /global|override|Working directory/)
+  const body = await modes.options({ id: 'a' }, { sessionId: 'test' }).onPayload({})
+  assert.equal(body.reasoning.effort, 'high')
+})
+
+test('workspace can accompany the host prompt while mode still guards the provider', async t => {
+  const { assemble, update } = await fixture(t, [Workspace])
+  update('a', 'Model guidance')
+  const result = await assemble('a')
+  assert.match(renderContextSnapshot(result), /global.*root.*override/s)
+  assert.doesNotMatch(renderPrompt(result), /Model guidance/)
+  await assert.rejects(assemble('a', 'other'), /requires provider/)
 })

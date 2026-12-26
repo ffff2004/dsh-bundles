@@ -1,8 +1,10 @@
 import { materialize, snapshot, upload } from './files.js'
 import { extract } from './local-video.js'
 
-export const inject = ['tools', 'codexApps']
-export function apply(ctx) { ctx.codexApps.register(ctx) }
+export const inject = ['tools']
+export function apply(ctx) {
+  ctx.inject(['codexApps'], inner => { inner.codexApps.register(inner) })
+}
 
 async function owner(ctx, exec, seen = new Set()) {
   if (exec.host || !exec.agent?.session) throw new Error('Codex Apps requires a local owner session')

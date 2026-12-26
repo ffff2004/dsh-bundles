@@ -27,8 +27,22 @@
         description: 使用本机 Codex 模型指令、编程工具和 Skills，支持可选的 Codex Apps。
         order: 8
         plugins:
-          - id: codex-prompt
-            name: '@ffff2004-dsh-packages/codex-live/preset'
+          - id: codex-core
+            name: cordis:group
+            group: true
+            isolate:
+              codexMode: true
+            config:
+              - id: codex-mode
+                name: '@ffff2004-dsh-packages/codex-live/mode'
+              - id: codex-prompt
+                name: '@ffff2004-dsh-packages/codex-live/preset'
+              - id: codex-context
+                name: '@ffff2004-dsh-packages/codex-live/context'
+              - id: codex-skills
+                name: '@ffff2004-dsh-packages/codex-live/skills'
+          - id: codex-apps-tools
+            name: '@ffff2004-dsh-packages/codex-live/apps/tools'
           - id: codex-exec
             name: '@ffff2004-dsh-packages/codex-live/exec'
             disabled: !!js process.platform === 'win32'

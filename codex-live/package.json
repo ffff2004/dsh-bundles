@@ -20,7 +20,9 @@
     "./locale/*.json": "./locale/*.json",
     "./preset": "./preset.js",
     "./exec": "./exec.js",
-    "./media": "./media.js"
+    "./media": "./media.js",
+    "./apps": "./apps/index.js",
+    "./apps/tools": "./apps/tools.js"
   },
   "dsh": {
     "bundle": {

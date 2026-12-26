@@ -21,7 +21,7 @@
 - **Skills**　叠加 DSH 文件系统技能、Codex 主目录下的技能和显式启用的独立插件技能。Codex 来源遵循禁用列表，跳过声明外部服务依赖的技能。预设不导入 Codex Hooks、MCP 服务器、沙箱或审批规则。
 - **编码**　通过 DSH 的 `run_code` 和当前工具 SDK 执行程序。Unix 提供 [exec_command 和 write_stdin](docs/exec.md)，Windows 回退到 PowerShell。使用 `apply_patch` 编辑，可读取文本和图片。子 Agent 默认继承预设，使用其他 provider 时应同时指定其他兼容预设。
 - **搜索**　模型声明支持搜索且 SDK 中没有 DSH 搜索工具时，启用托管搜索。默认使用缓存，`web_search = "live"` 允许联网，`"disabled"` 关闭托管搜索。DSH 自身的 Web 工具由宿主配置管理。
-- **媒体**　[生成、编辑图片和读取音频](docs/media.md)无需安装 Apps。另装 [codex-apps](../codex-apps/README.md) 可使用 Sound、视频理解和本地 FFmpeg。请留意上传范围及账号额度。
+- **媒体**　[生成、编辑图片和读取音频](docs/media.md)不依赖 Apps。内置的 [codex-apps 插件行](docs/apps.md) 默认启用，可独立关闭，提供 Sound、视频理解和本地 FFmpeg。请留意上传范围及账号额度。
 
 仅允许所有者在本机使用此预设。包含非所有者输入的会话须另开新会话。项目指令、技能说明和执行结果会作为请求上下文发给模型服务。**自定义 `baseUrl` 会收到登录凭据及请求内容，请只配置可信地址。**
 

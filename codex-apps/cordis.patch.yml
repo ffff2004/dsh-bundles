@@ -1,4 +1,0 @@
-- insert:
-    - id: codex-apps
-      name: '@ffff2004-dsh-packages/codex-apps'
-      config: {}

@@ -54,12 +54,6 @@ importers:
         specifier: 0.2.1-rc.3
         version: 0.2.1-rc.3(@deepseek-ai/cordis@4.0.5)(@deepseek-ai/dsh-llm@0.2.1-rc.3(@deepseek-ai/cordis@4.0.5))(@deepseek-ai/dsh-scope@0.2.1-rc.3(@deepseek-ai/cordis@4.0.5))
 
-  codex-apps:
-    dependencies:
-      '@deepseek-ai/schemastery':
-        specifier: 3.18.5
-        version: 3.18.5
-
   codex-live:
     dependencies:
       '@deepseek-ai/dsh-launch-environment':

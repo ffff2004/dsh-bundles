@@ -1,6 +1,6 @@
 # The live OpenAI Codex provider.
 #
-# A provider, an optional preset and a browser half. The row registers into the `llm` registry,
+# A provider, an Apps bridge, a preset and a browser half. The provider registers into the `llm` registry,
 # so every existing surface (the model picker, the Models settings page, session
 # model selection) lists its models; the browser half adds a single settings page
 # ("Codex quota") that reads the account those models run on through two exact
@@ -15,6 +15,9 @@
 - insert:
     - id: codex-live
       name: '@ffff2004-dsh-packages/codex-live'
+      config: {}
+    - id: codex-apps
+      name: '@ffff2004-dsh-packages/codex-live/apps'
       config: {}
     - id: preset-codex
       name: '@deepseek-ai/dsh-agent-preset'

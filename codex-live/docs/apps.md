@@ -2,23 +2,15 @@
 
 让 DSH 预设通过本机 Codex CLI 调用 Sound 和 Video Understanding。适合生成音效、语音和原创配乐，或检查录屏中的画面和声音。此桥接为实验性功能，依赖当前账号已连接的 Apps 和可用额度。
 
-## 兼容性
-
-<!-- sync:compatibility -->
-
-实现和单元测试面向 DSH `0.4.0-alpha.1`。已在 `0.4.0-alpha.1` 上实测可用。
-
-<!-- /sync:compatibility -->
-
 使用已通过 ChatGPT 登录的 Codex CLI，开发时对照 0.180.0。远程工具需要网络。若本机通过环境变量设置代理，请确保运行 DSH 的 Node.js 也启用了环境代理，例如启动时设置 `NODE_USE_ENV_PROXY=1`。本地视频预处理独立使用 PATH 中的 FFmpeg。
 
 ## 使用
 
-安装本包后，[Codex 模式](../codex-live/README.md)自动挂载工具。其他预设也可以在 `plugins` 中加入以下条目，不要求安装 codex-live。
+`codex-live` 包的顶层插件行 `codex-apps` 默认启用，[Codex 模式](../README.md)自动挂载工具。首次访问远程工具时才启动 app-server。禁用该行会同时关闭桥接和本地视频工具，不影响模型服务。其他预设也可以在 `plugins` 中加入以下条目。
 
 ```yaml
 - id: codex-apps-tools
-  name: '@ffff2004-dsh-packages/codex-apps/tools'
+  name: '@ffff2004-dsh-packages/codex-live/apps/tools'
 ```
 
 - 让 Agent 生成一秒开关音效，或列出可用声线。Sound 任务可能需要等待，保留任务 ID 可以查询结果，避免重复消耗额度。音频与延续用的 DAT 文件保存在 DSH 附件存储，工具返回本机文件路径（存储后端支持时）。可让 Agent 通过预设的文件交付工具提供下载或复制到指定位置。
@@ -30,7 +22,7 @@
 
 桥接仅供本机宿主上的所有者会话使用。含有其他参与者输入的会话会被拒绝。上传当前用户附件以外的文件需要单次审批。生成会消耗账号额度，仅在用户要求时使用。自定义连接器操作及创建声音需逐次审批。需要额外登录、授权或交互的服务请先在 Codex 中完成连接。
 
-在本包的 `cordis.patch.yml` 条目中配置以下选项。
+在 `codex-apps` 插件行的 `config` 中配置以下选项。
 
 | 选项 | 默认值和作用 |
 |---|---|

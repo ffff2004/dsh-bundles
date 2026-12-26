@@ -32,11 +32,14 @@
             group: true
             isolate:
               codexMode: true
+              codexPtc: true
             config:
               - id: codex-mode
                 name: '@ffff2004-dsh-packages/codex-live/mode'
               - id: codex-prompt
                 name: '@ffff2004-dsh-packages/codex-live/preset'
+              - id: codex-ptc
+                name: '@ffff2004-dsh-packages/codex-live/ptc'
               - id: codex-context
                 name: '@ffff2004-dsh-packages/codex-live/context'
               - id: codex-skills

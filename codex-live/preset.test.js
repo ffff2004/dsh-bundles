@@ -9,10 +9,11 @@ import SystemPrompt, { renderContextSnapshot, renderPrompt } from '@deepseek-ai/
 import * as Runtime from './runtime.js'
 import * as Workspace from './context.js'
 import * as Skills from './skills.js'
+import * as Ptc from './ptc.js'
 import * as Preset from './preset.js'
 import { createModes } from './mode.js'
 
-async function fixture(t, plugins = [Preset, Workspace, Skills]) {
+async function fixture(t, plugins = [Preset, Ptc, Workspace, Skills]) {
   const home = await mkdtemp(join(tmpdir(), 'codex-mode-'))
   const ctx = new Context()
   t.after(async () => {
@@ -58,10 +59,11 @@ async function fixture(t, plugins = [Preset, Workspace, Skills]) {
 
 test('Codex mode keeps literal model instructions per session and separates project guidance', async t => {
   const { update, assemble } = await fixture(t)
-  update('a', 'Original {{literal}}\n# Plugins and Apps\nunavailable\n# New section\nKeep this')
+  update('a', 'Original {{literal}} functions.exec\n# Plugins and Apps\nunavailable\n# New section\nKeep this')
   const first = await assemble('a')
   assert.match(renderPrompt(first), /Original {{literal}}.*Keep this.*run_code.*exec_command/s)
-  assert.doesNotMatch(renderPrompt(first), /unavailable|override {{literal}}/)
+  assert.doesNotMatch(renderPrompt(first), /functions\.exec|unavailable|override {{literal}}/)
+  assert.equal(renderPrompt(first).split('exec_command()').length - 1, 1)
   assert.match(renderContextSnapshot(first), /global.*root.*override {{literal}}/s)
   assert.doesNotMatch(renderContextSnapshot(first), /shadowed|excluded/)
   update('a', 'Refreshed')
@@ -107,9 +109,10 @@ test('a subagent cannot use private Codex instructions without owner ancestry', 
 
 test('model instructions and request settings work without workspace or skill plugins', async t => {
   const { assemble, update, modes } = await fixture(t, [Preset])
-  update('a', 'Model guidance')
+  update('a', 'Model guidance functions.exec')
   const result = await assemble('a')
-  assert.match(renderPrompt(result), /Model guidance/)
+  assert.match(renderPrompt(result), /Model guidance functions\.exec/)
+  assert.doesNotMatch(renderPrompt(result), /run_code|exec_command/)
   assert.doesNotMatch(renderContextSnapshot(result), /global|override|Working directory/)
   const body = await modes.options({ id: 'a' }, { sessionId: 'test' }).onPayload({})
   assert.equal(body.reasoning.effort, 'high')
@@ -117,7 +120,7 @@ test('model instructions and request settings work without workspace or skill pl
 
 test('workspace can accompany the host prompt while mode still guards the provider', async t => {
   const { assemble, update } = await fixture(t, [Workspace])
-  update('a', 'Model guidance')
+  update('a', 'Model guidance functions.exec')
   const result = await assemble('a')
   assert.match(renderContextSnapshot(result), /global.*root.*override/s)
   assert.doesNotMatch(renderPrompt(result), /Model guidance/)

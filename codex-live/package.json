@@ -21,6 +21,7 @@
     "./mode": "./runtime.js",
     "./context": "./context.js",
     "./skills": "./skills.js",
+    "./ptc": "./ptc.js",
     "./preset": "./preset.js",
     "./exec": "./exec.js",
     "./media": "./media.js",

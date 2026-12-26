@@ -39,12 +39,14 @@ export function instructions(entry, config, warn) {
       skip = heading[1].length
     } else {
       if (heading?.[1] === '#' && !known.has(heading[2])) warn('Unrecognized Codex section: ' + heading[2])
-      lines.push(line.replaceAll('functions.exec', 'run_code'))
+      lines.push(line)
     }
   }
-  return [lines.join('\n').trim(), config.personality && 'Preferred communication style: ' + config.personality,
+  const model = lines.join('\n').trim()
+  const extra = [config.personality && 'Preferred communication style: ' + config.personality,
     config.developer_instructions,
     'You are operating in DSH. Use only the tools and parameters actually exposed below. DSH controls permissions, sandboxing and approvals. Never claim to have escalated privileges. Use apply_patch for manual edits. Only select another provider for a subagent together with a compatible non-Codex preset. When entering a nested directory, check its AGENTS.override.md or AGENTS.md before editing.'].filter(Boolean).join('\n\n')
+  return { model, extra }
 }
 
 function names(values) {

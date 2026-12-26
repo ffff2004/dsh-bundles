@@ -1,5 +1,19 @@
 # @ffff2004-dsh-packages/lean-preset
 
+## 4.0.0
+
+### Major Changes
+
+- d8dbc28: 请先升级至 DSH `>=0.4.0-alpha.1 <0.5.0-0`，再新建会话；旧宿主请保留 3.x。三个预设新增时间上下文和 glob、grep 搜索，Office 工具改用 `document_*`，lean-ptc 改用新版 PTC 根注册表。
+
+### Minor Changes
+
+- a631864: 新增轻量创造 PTC 模式（`lean-cordis-ptc`），可通过 `run_code` 调用 Cordis 接口检查、插件管理和市场工具。
+
+### Patch Changes
+
+- 94bd4f1: 更新插件的中文简介，使市场中的功能说明与仓库首页一致。未改变运行时行为。
+
 ## 3.0.0
 
 ### Major Changes

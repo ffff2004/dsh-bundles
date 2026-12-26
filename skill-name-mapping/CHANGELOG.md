@@ -1,5 +1,15 @@
 # @ffff2004-dsh-packages/skill-name-mapping
 
+## 3.0.0
+
+### Major Changes
+
+- 0f2a77c: 请先升级至 DSH `>=0.4.0-alpha.1 <0.5.0-0`，旧宿主请在市场选择兼容的历史版本。远程工作区不再按本地路径发现项目技能。
+
+### Patch Changes
+
+- 94bd4f1: 更新插件的中文简介，使市场中的功能说明与仓库首页一致。未改变运行时行为。
+
 ## 2.0.3
 
 ### Patch Changes

@@ -16,3 +16,12 @@
 
 - `packages/client/connection/src/rpc.ts` → `ConnectionFetchRoute`：仅在 `connection` 可用时经 `connection.fetch.register` 注册查询与消费路由。远程访问依赖 `packages/client/connection/src/rpc-host.ts` 的 `HostConnectionService` 拒绝非 owner 请求（403），并非由页面控制权限。
 - `packages/client/ui-settings-general/src/client/index.ts` 声明 `settings.section` 列表插槽；浏览器端在此注册 `codex-quota`，不参与模型路由注册。
+
+## Codex 模式
+
+- `packages/preset/agent-preset-registry/src/display.ts` 的 `presetDisplayText` 只为内置预设选择词条，外部预设使用双语名。配置行由 `packages/preset/agent-preset/src/index.ts` 的 `AgentPreset` 注册。
+- `packages/core/agent-loop/src/agent.ts` 的 `preStep` 带入捕获的模型和工具集。在 `system-prompt/assemble` 的下游返回后填充变量，借用 `packages/core/tool-registry-ptc/src/index.ts` 的 `tools:ptc-only` 和 `tools:sdk`。完整章节只插值一次，项目文件单独进入运行时上下文。升级时核对 `packages/core/system-prompt/src/index.ts` 的 `assemble` 和 `refreshContext`。
+- [Codex 模型消息](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/protocol/src/openai_models.rs) 的 `instructions_template` 按字面读取。只把静态指令带入模型，权限、持久模式、多 Agent 等条件消息交给 DSH。新标题会保留并告警，需检查新版本是否引用了不可用的工具。
+- `packages/core/agent-loop/src/assistant-stream.ts` 和 `packages/llm/llm-pi-ai/src/adapter.ts` 将会话 ID 传至 pi-ai。按 ID 和模型隔离请求参数，保留已有的 `onPayload` 链。音频只注入仍有本次随机标记的工具输出。注意 PTC 必须打印标记。
+- `packages/api/session-controller/src/index.ts` 在非所有者的输入来源中写入 principal。检查 `packages/core/agent-loop/src/inbox.ts` 的 `agent/inbox/spliced` 记录，包括重试、引导和父 Agent。新接入的身份源必须保留这一归属。
+- Linux 验证使用隔离的 DSH SDK profile、模拟 Responses 服务和测试凭据。确认项目指令、PTC SDK、工具结果回传、请求地址和参数。实际 Codex CLI 基线使用带 AGENTS.md 的目录，执行 `sleep 2 && cat value.txt`，文件内容为 17，要求加 5 并带指定前缀。真实 DSH 模型对照、长会话压缩和额度对比尚待验证。

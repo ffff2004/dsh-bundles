@@ -17,6 +17,7 @@ test('a cache-discovered vision model supplies a usable image request target', a
   const config = Config({ codexHome, watch: false })
   const adapter = await new Promise((resolve, reject) => {
     apply({
+      provide() {},
       llm: {
         registerAdapter: (_, registered) => ({ replace: () => resolve(registered) }),
       },

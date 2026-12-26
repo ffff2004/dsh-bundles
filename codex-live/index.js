@@ -39,7 +39,7 @@
 import { watch } from 'node:fs'
 import { access, readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 import { launchEnvironmentOf } from '@deepseek-ai/dsh-launch-environment'
 import { LlmError, resolveImageAttachmentAccess } from '@deepseek-ai/dsh-llm'
@@ -49,6 +49,8 @@ import { getBuiltinModels } from '@earendil-works/pi-ai/providers/all'
 import z from '@deepseek-ai/schemastery'
 
 import { AUTH_FILE, authFileDisplayPath, readCodexAuth } from './auth.js'
+import { createModes } from './mode.js'
+import { queueAudio, withAudio } from './media.js'
 import { withoutPromptCacheKey } from './prompt-cache.js'
 import { createQuotaService } from './quota.js'
 import { quotaRoutes } from './routes.js'
@@ -182,6 +184,8 @@ export function apply(ctx, config) {
 
   /** Immutable per-rebuild state, and the profile map whose identity is the adapter's change signal. */
   let current = { models: [], signature: '', notes: [] }
+  let entries = new Map()
+  const modes = createModes()
   let profiles
   let handle
 
@@ -216,7 +220,7 @@ export function apply(ctx, config) {
   const buildModels = (cache) => {
     const entries = cache === undefined || !Array.isArray(cache.models) ? undefined : cache.models
     if (entries === undefined || entries.length === 0) {
-      return { models: [...catalog.values()].map(model => ({ ...model, provider: route })), notes: [] }
+      return { models: [...catalog.values()].map(model => ({ ...model, provider: route, baseUrl: config.baseUrl })), notes: [] }
     }
     const notes = []
     const ordered = [...entries].sort((left, right) => priorityOf(left) - priorityOf(right))
@@ -227,7 +231,7 @@ export function apply(ctx, config) {
       if (!keep(entry, slug)) continue
       const known = catalog.get(slug)
       if (known !== undefined) {
-        models.push({ ...known, provider: route })
+        models.push({ ...known, provider: route, baseUrl: config.baseUrl })
         continue
       }
       const template = pickTemplate(entry, ordered, catalog, config.template)
@@ -244,6 +248,7 @@ export function apply(ctx, config) {
         id: slug,
         name: typeof entry.display_name === 'string' && entry.display_name.length > 0 ? entry.display_name : slug,
         provider: route,
+        baseUrl: config.baseUrl,
         contextWindow,
         maxTokens,
         input,
@@ -267,6 +272,9 @@ export function apply(ctx, config) {
   const refresh = async (reason) => {
     const cache = await readCache()
     const next = buildModels(cache)
+    // Prompt-only cache updates must reach new sessions without reloading the picker.
+    entries = new Map((Array.isArray(cache?.models) ? cache.models : [])
+      .filter(item => typeof item?.slug === 'string').map(item => [item.slug, item]))
     const signature = signatureOf(next.models)
     if (signature === current.signature) return false
     current = { models: next.models, notes: next.notes, signature }
@@ -299,6 +307,9 @@ export function apply(ctx, config) {
     }
   }
 
+  const requestOptions = (model, options) =>
+    withoutPromptCacheKey(withAudio(modes.options(model, options)))
+
   const provider = {
     id: route,
     name: config.displayName,
@@ -324,8 +335,8 @@ export function apply(ctx, config) {
       },
     },
     getModels: () => current.models,
-    stream: (model, context, options) => api.stream(model, context, withoutPromptCacheKey(options)),
-    streamSimple: (model, context, options) => api.streamSimple(model, context, withoutPromptCacheKey(options)),
+    stream: (model, context, options) => api.stream(model, context, requestOptions(model, options)),
+    streamSimple: (model, context, options) => api.streamSimple(model, context, requestOptions(model, options)),
   }
 
   profiles = new Map([[route, profileFor(current.models)]])
@@ -375,10 +386,18 @@ export function apply(ctx, config) {
     },
   })
 
+  const live = {
+    route, codexHome: resolve(codexHome), baseUrl: config.baseUrl, resolveToken,
+    entry: slug => entries.get(slug),
+    bind: modes.bind,
+    queueAudio: (exec, data) => queueAudio(live, exec, data),
+  }
   handle = ctx.llm.registerAdapter([route], adapter)
-  void refresh('startup').catch((error) => {
+  live.ready = refresh('startup').catch((error) => {
     ctx.logger.error('codex-live: initial catalog build failed', error)
   })
+
+  ctx.provide('codexLive', live)
 
   if (config.watch) {
     ctx.effect(() => {

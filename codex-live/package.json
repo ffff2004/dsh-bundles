@@ -9,15 +9,18 @@
     "url": "git+https://github.com/ffff2004/dsh-bundles.git",
     "directory": "codex-live"
   },
-  "description": "Registers a codex-live provider whose model catalog follows the local codex CLI state, and serves a Codex quota settings page for the same account.",
+  "description": "Reuse local Codex models, sign-in and quota settings in DSH. Codex mode adds model-specific instructions, coding tools and media support.",
   "meta": {
     "title": "OpenAI Codex (live)",
-    "description": "Adds a `codex-live` provider whose models follow the local codex CLI catalog (~/.codex/models_cache.json) and whose requests carry the codex CLI's own ChatGPT token (~/.codex/auth.json), plus a Codex quota settings page (plan, usage windows, reset credits) backed by two `/api` routes."
+    "description": "Reuse local Codex models, sign-in and quota settings in DSH. Codex mode adds model-specific instructions, coding tools and media support."
   },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
-    "./locale/*.json": "./locale/*.json"
+    "./locale/*.json": "./locale/*.json",
+    "./preset": "./preset.js",
+    "./exec": "./exec.js",
+    "./media": "./media.js"
   },
   "dsh": {
     "bundle": {
@@ -25,24 +28,37 @@
     },
     "client": {
       "platform": "web",
-      "inject": ["@deepseek-ai/dsh-client-ui-settings-general"]
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings-general"
+      ]
     }
   },
-  "engines": { "dsh": ">=0.4.0-rc.1 <0.5.0-0" },
-  "scripts": { "test": "node --test" },
+  "engines": {
+    "dsh": ">=0.4.0-rc.1 <0.5.0-0"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
   "peerDependencies": {
     "@deepseek-ai/cordis": "4.3.0",
     "@deepseek-ai/dsh-llm": ">=0.4.0-rc.1 <0.5.0-0",
-    "@deepseek-ai/dsh-llm-pi-ai": ">=0.4.0-rc.1 <0.5.0-0"
+    "@deepseek-ai/dsh-llm-pi-ai": ">=0.4.0-rc.1 <0.5.0-0",
+    "@deepseek-ai/dsh-tools": ">=0.4.0-rc.1 <0.5.0-0"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "4.3.0",
     "@deepseek-ai/dsh-llm": "0.4.0-rc.1",
-    "@deepseek-ai/dsh-llm-pi-ai": "0.4.0-rc.1"
+    "@deepseek-ai/dsh-llm-pi-ai": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-tools": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-scope": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-system-prompt": "0.4.0-rc.1"
   },
   "dependencies": {
     "@deepseek-ai/dsh-launch-environment": "0.4.0-rc.1",
     "@deepseek-ai/schemastery": "3.18.5",
-    "@earendil-works/pi-ai": "1.11.0"
+    "@earendil-works/pi-ai": "1.11.0",
+    "smol-toml": "1.9.0",
+    "semver": "7.8.5",
+    "yaml": "2.9.1"
   }
 }

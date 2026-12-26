@@ -9,7 +9,7 @@
 | Bundle | 简介 |
 | --- | --- |
 | [codex-apps](<codex-apps/README.md>) | 通过本机 Codex CLI 在 DSH 中使用 Sound 音频生成和视频理解工具。 |
-| [codex-live](<codex-live/README.md>) | 复用本机 Codex CLI 的登录状态和模型缓存，自动更新模型列表并补充能力模板。在「设置 → Codex 额度」查看用量窗口和重置券。 |
+| [codex-live](<codex-live/README.md>) | 复用本机 Codex 登录状态和模型缓存，查看额度。Codex 模式提供模型专属指令、编程工具、Skills 和多模态支持。 |
 | [shell-description](<dsh-shell-description/README.md>) | 隐藏一次性 bash、pwsh 和 PTC run_code 的 description 参数，默认用完整代码作为 PTC 调用标题。 |
 | [github-link](<github-link/README.md>) | 从 Web 会话右上角打开当前工作区的 GitHub 仓库。有多个仓库时，从下拉菜单选择。 |
 | [lean-preset](<lean-preset/README.md>) | 提供四种轻量预设，精简工具以节省 token。Cordis 插件开发与程序化工具调用（PTC）可单独或同时启用。 |

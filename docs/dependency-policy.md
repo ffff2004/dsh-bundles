@@ -10,7 +10,7 @@
 
 ## Host 运行时导出分类
 
-对维护中包，`pnpm lint` 离线读取本包 `dsh.reference.tag` 对应的[策略快照](<../scripts/dsh-policies/>)，核对 tag 和 commit。弃用包没有实现基准，沿用[原包级规则](<../scripts/dependency-policy.mjs>)，`@deepseek-ai/schemastery` 在语义检查器中单独豁免为可独立安装的依赖。
+对所有包，`pnpm lint` 离线读取本包 `dsh.reference.tag` 对应的[策略快照](<../scripts/dsh-policies/>)，核对 tag 和 commit。`@deepseek-ai/schemastery` 在语义检查器中单独豁免为可独立安装的依赖。
 
 上游 `scripts/package-dependency-policy.ts` 提供三类数据。
 
@@ -24,9 +24,9 @@
 
 Cordis 单独按共享实例处理。上游未覆盖的外部 bundle 用法经人工复核后可在 `localPeers` 补充精确的共享导出。上游已有分类始终优先。测试依赖、宿主契约和安装检查继续按本仓库规则处理。
 
-没有生产引用的 peer 仍须属于共享实例包。维护中包除 Cordis 外，须有上游或本地策略要求共享的导出。宿主注入的例外须在 [`unusedPeerContracts`](<../scripts/dependency-policy.mjs>) 按 bundle 和包名记录原因。例外只豁免使用量检查，移除 peer 或新增生产引用后须删除例外。
+没有生产引用的 peer 仍须属于共享实例包。除 Cordis 外，须有上游或本地策略要求共享的导出。宿主注入的例外须在 [`unusedPeerContracts`](<../scripts/dependency-policy.mjs>) 按 bundle 和包名记录原因。例外只豁免使用量检查，移除 peer 或新增生产引用后须删除例外。
 
-`@deepseek-ai/` 下的生产引用必须落入上游策略或 `localPeers`；普通第三方库和策略判定为可独立安装的导出放入 `dependencies`。仅测试使用的 `@deepseek-ai/dsh-*` 只需在 `devDependencies` 声明，其上游存在性与版本由 `pnpm check:dsh` 核对。`localPeers` 对所有维护中包生效，上游升级时需复核。
+`@deepseek-ai/` 下的生产引用必须落入上游策略或 `localPeers`；普通第三方库和策略判定为可独立安装的导出放入 `dependencies`。仅测试使用的 `@deepseek-ai/dsh-*` 只需在 `devDependencies` 声明，其上游存在性与版本由 `pnpm check:dsh` 核对。`localPeers` 对所有包生效，上游升级时需复核。
 
 ### 浏览器平台模块
 
@@ -34,13 +34,13 @@ Cordis 单独按共享实例处理。上游未覆盖的外部 bundle 用法经�
 
 ### 同步策略
 
-新增或调整根基线、维护中包的实现基准时，运行 `pnpm sync:dsh-policy`，随变更提交生成的 JSON。命令从本地 DSH Git 对象静态提取策略，不执行上游代码。可用 `--dsh-repo` 指定 checkout。不要手改快照。
+新增或调整根基线或任一包的实现基准时，运行 `pnpm sync:dsh-policy`，随变更提交生成的 JSON。命令从本地 DSH Git 对象静态提取策略，不执行上游代码。可用 `--dsh-repo` 指定 checkout。不要手改快照。
 
 运行 `pnpm check:dsh` 比对根基线和各包快照与上游数据，使用 `--target` 或 `--tag` 时按目标源码评估现有声明。临时评估未记录的 tag 无需保存快照。用法见[上游核对流程](<bundle-maintenance.md#对照本地-dsh-源码>)。
 
 ## 版本声明与语义关系
 
-每个 bundle 的 manifest 是版本、`engines.dsh`、peer/dev 声明的唯一来源。宿主加载范围由 `engines.dsh` 声明，不用 `@deepseek-ai/dsh` peer 代替。[开发基线](<bundle-maintenance.md#开发基线>)只提供新包默认值。维护中包的 `@deepseek-ai/dsh-*` 开发依赖必须精确匹配本包 `maintenance.yaml` 的 `dsh.reference.tag` 版本。Cordis、Schemastery 等独立版本线按各自声明核对。
+每个 bundle 的 manifest 是版本、`engines.dsh`、peer/dev 声明的唯一来源。宿主加载范围由 `engines.dsh` 声明，不用 `@deepseek-ai/dsh` peer 代替。[开发基线](<bundle-maintenance.md#开发基线>)只提供新包默认值。所有包的 `@deepseek-ai/dsh-*` 开发依赖必须精确匹配本包 `maintenance.yaml` 的 `dsh.reference.tag` 版本。Cordis、Schemastery 等独立版本线按各自声明核对。
 
 共享 workspace 和锁文件不要求各 bundle 使用相同的生产或开发依赖版本，也不要求它们的 peer 范围相交。各 bundle 独立发布；能否在同一宿主上共存，需要结合各自的兼容声明和运行时验证判断。
 
@@ -55,8 +55,8 @@ Cordis 单独按共享实例处理。上游未覆盖的外部 bundle 用法经�
 统一入口为根 `pnpm lint`，只读、不自动修复：
 
 1. [ESLint 配置](<../eslint.config.mjs>)：按每个 bundle 自己的 manifest 配置现成 `no-extraneous-dependencies`；适配局部 `require` 遮蔽，并复用语义检查器的测试位置分类。补充声明检查，防止现成规则因包尚未安装/无法解析而漏报，禁止根依赖或生产 dev-only 兜底。
-2. [语义检查器](<../scripts/check-dependencies.mjs>)：有效 engines 范围、显式共享实例分类、peer/dev 配对、精确 dev 与满足关系、unused peer/宿主契约例外、发现保护及禁止 `@deepseek-ai/dsh` peer。维护中包按导出分类，弃用包按包名分类。使用 ESLint 的 AST/scopes 收集源码 import，不自行解析 JavaScript。浏览器注册与平台 loader 另见 [client 约束](<client-bundle-constraints.md>)。
-3. [文档检查器](<../scripts/check-documentation.mjs>) 读取维护记录，核对维护中包的 DSH 开发依赖与实现基准是否一致。
+2. [语义检查器](<../scripts/check-dependencies.mjs>)：有效 engines 范围、显式共享实例分类、peer/dev 配对、精确 dev 与满足关系、unused peer/宿主契约例外、发现保护及禁止 `@deepseek-ai/dsh` peer。使用 ESLint 的 AST/scopes 收集源码 import，不自行解析 JavaScript。浏览器注册与平台 loader 另见 [client 约束](<client-bundle-constraints.md>)。
+3. [文档检查器](<../scripts/check-documentation.mjs>) 读取维护记录，核对所有包的 DSH 开发依赖与实现基准是否一致。
 4. [独立安装检查](<../scripts/check-bundles.mjs>)：核对 manifest 与实际目录、测试入口及默认可发现的 JS 测试文件、README、patch 路径与 YAML 序列、声明的 exports 及 patch 内可静态识别的本包插件名。检查生产源码中相对引用的目标存在且不越出包目录；声明 `files` 时，必要文件需被正向列表覆盖。
 
 新增 bundle 被 [workspace globs](<../pnpm-workspace.yaml>) 自动纳入；新增或移动 bundle 目录时检查其覆盖情况；独立扫描发现未被 workspace 覆盖的 bundle 时失败。根 [工具 manifest](<../package.json>) 不含 `dsh.bundle`，所以市场不会把根当作 bundle，也不会优先选择根而遮蔽子目录；[CLI 测试](<../scripts/dependencies.test.mjs>) 验证这一保护。

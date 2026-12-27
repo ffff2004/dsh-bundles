@@ -9,7 +9,7 @@ import { readMaintenance } from './maintenance.mjs'
 const baseline = '1.2.3-rc.1'
 const reference = { tag: `dsh-v${baseline}`, commit: 'a'.repeat(40) }
 const active = { status: 'active', dsh: { reference, verified: [] } }
-const deprecated = { status: 'deprecated', deprecation: { lastVerifiedDsh: baseline, replacement: null } }
+const deprecated = { status: 'deprecated', dsh: { reference, verified: [baseline] }, deprecation: { replacement: null } }
 const replacement = { name: 'Better', url: 'https://example.org/better' }
 const notice = `# Sample
 
@@ -78,7 +78,7 @@ test('same tag must identify the same commit across bundles', t => {
   assert.throws(read, /maintenance\.yaml.*dsh-v1\.2\.3-rc\.1/u)
 })
 
-test('active DSH development pins follow the bundle reference even within a wider engines range', t => {
+test('DSH development pins follow the bundle reference even within a wider engines range', t => {
   const { read, manifest } = fixture(t)
   manifest.devDependencies = {
     '@deepseek-ai/dsh-tools': baseline,
@@ -97,7 +97,7 @@ test('active DSH development pins follow the bundle reference even within a wide
   }
   const old = fixture(t, deprecated)
   old.manifest.devDependencies = { '@deepseek-ai/dsh-agent': '1.1.0' }
-  assert.equal(old.read().size, 1)
+  assert.throws(old.read, /devDependencies/u)
 })
 
 test('historical version outside engines warns; reference outside engines fails', t => {
@@ -145,13 +145,28 @@ test('market translations require an English fallback and reachable locale files
   assert.throws(read, /expose/u)
 })
 
-test('deprecated schema requires exact lastVerifiedDsh and explicit null or named replacement URL', t => {
+test('deprecated schema requires a reference and explicit null or named replacement URL', t => {
   const { read, write } = fixture(t, deprecated)
-  for (const change of [{ lastVerifiedDsh: `v${baseline}` }, { replacement: undefined },
+  write('maintenance.yaml', stringify({ ...deprecated, dsh: undefined }))
+  assert.throws(read, /maintenance\.yaml/u)
+  for (const change of [{ lastVerifiedDsh: baseline }, { replacement: undefined },
     { replacement: {} }, { replacement: { ...replacement, url: 'not-a-url' } }, { extra: true }]) {
     write('maintenance.yaml', stringify({ ...deprecated, deprecation: { ...deprecated.deprecation, ...change } }))
     assert.throws(read, /maintenance\.yaml/u)
   }
+})
+
+test('deprecated notices follow verification order, not the reference or highest version', t => {
+  const { read, write } = fixture(t, deprecated)
+  const set = verified => write('maintenance.yaml', stringify({ ...deprecated, dsh: { reference, verified } }))
+  set([baseline, '1.1.0'])
+  assert.throws(read, /README\.md/u)
+  write('README.md', notice.replace(baseline, '1.1.0'))
+  assert.equal(read().size, 1)
+  set([])
+  assert.throws(read, /README\.md/u)
+  write('README.md', notice.replace(/最后验证 DSH `[^`]+`/u, '未实测 DSH'))
+  assert.equal(read().size, 1)
 })
 
 test('notice must follow H1 and preserve maintenance, last verification, no replacement, retention and policy link', t => {
@@ -166,7 +181,7 @@ test('notice must follow H1 and preserve maintenance, last verification, no repl
 })
 
 test('replacement name and URL must match in the same link in the notice, not elsewhere', t => {
-  const data = { ...deprecated, deprecation: { lastVerifiedDsh: baseline, replacement } }
+  const data = { ...deprecated, deprecation: { replacement } }
   const { read, write, manifest } = fixture(t, data)
   write('README.md', english)
   assert.deepEqual(read().get(manifest.name), data)

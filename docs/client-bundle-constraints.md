@@ -13,7 +13,7 @@
 1. **文件和声明成套出现。** 根 `client.js`、`exports["./client"]: "./client.js"`、`dsh.client.platform: "web"` 缺一不可；纯 Host bundle 三者都不需要。
 2. **共享顶层只放一次注册或一个立即执行函数（IIFE）。** 可直接写 `window.__ModuleLoader__.load({ id: '完整包名', factory(require) { … } })`；若有共享常量或辅助函数，把它们和注册一起放进 `;(function () { … })()`。允许空语句；IIFE 同步、无参，注册直接写在函数体内，不放进条件分支或回调。
 3. **注册可静态核对。** `load` 只接收一个对象字面量，不用展开、计算键或访问器。`id` 是等于包名的字符串字面量，`factory` 是内联同步函数，签名为 `factory()` 或 `factory(require)`；两项都只写一次。
-4. **只直接调用 factory 的平台 loader。** `require` 只接收一个字符串字面量，不接受变量、模板、别名或转交给其他函数。维护中包可使用自身 `maintenance.yaml` 的 `dsh.reference` 对应的全部 `PLATFORM_MODULES`，按[策略快照](<dependency-policy.md#同步策略>)精确匹配模块名，不需要声明 npm 依赖。弃用包没有实现基准，仍只允许 `react` 和 `@deepseek-ai/dsh-client-ui-primitives`。禁止 `import`（含动态加载与 `import.meta`）、`export` 和 CommonJS 全局 `module`、`exports`、`require`。
+4. **只直接调用 factory 的平台 loader。** `require` 只接收一个字符串字面量，不接受变量、模板、别名或转交给其他函数。所有包均可使用自身 `maintenance.yaml` 的 `dsh.reference` 对应的全部 `PLATFORM_MODULES`，按[策略快照](<dependency-policy.md#同步策略>)精确匹配模块名，不需要声明 npm 依赖。禁止 `import`（含动态加载与 `import.meta`）、`export` 和 CommonJS 全局 `module`、`exports`、`require`。
 
 ## 人工核对
 

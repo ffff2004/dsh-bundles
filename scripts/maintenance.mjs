@@ -14,20 +14,19 @@ function validate(data, manifest, tags, file) {
     if (!satisfies(v)) console.warn(`${file}: ${key} ${v} outside current engines.dsh ${range}`)
   }
   if (data?.status === 'deprecated') {
-    fields(data, 'deprecated', ['status', 'deprecation'])
-    fields(data.deprecation, 'deprecation', ['lastVerifiedDsh', 'replacement'])
-    const { lastVerifiedDsh, replacement } = data.deprecation
-    historical(lastVerifiedDsh, 'lastVerifiedDsh')
+    fields(data, 'deprecated', ['status', 'dsh', 'deprecation'])
+    fields(data.deprecation, 'deprecation', ['replacement'])
+    const { replacement } = data.deprecation
     if (replacement !== null) {
       fields(replacement, 'replacement', ['name', 'url'])
       check(typeof replacement.name === 'string' && replacement.name.trim(), 'missing replacement.name')
       check(typeof replacement.url === 'string' && /^https?:\/\/\S+$/u.test(replacement.url)
         && URL.canParse(replacement.url), 'invalid replacement.url')
     }
-    return
+  } else {
+    check(data?.status === 'active', 'status must be active or deprecated')
+    fields(data, 'active', ['status', 'dsh'])
   }
-  check(data?.status === 'active', 'status must be active or deprecated')
-  fields(data, 'active', ['status', 'dsh'])
   fields(data.dsh, 'dsh', ['reference', 'verified'])
   const { reference, verified } = data.dsh
   validateReference(reference, range, tags, file)
@@ -97,10 +96,12 @@ function checkReadme(source, data) {
   check(heading?.type === 'heading' && heading.depth === 1 && notice?.type === 'blockquote', 'expected deprecation notice immediately after H1')
   const message = text(notice).replace(/\s+/gu, ' ')
   const links = notice.children.flatMap(node => node.children ?? []).filter(node => node.type === 'link')
-  const { lastVerifiedDsh, replacement } = data.deprecation
+  const { replacement } = data.deprecation
   check(/^(?:已弃用|Deprecated\b)/u.test(message) && /停止维护|maintenance has ended/iu.test(message), 'missing deprecation status or end of maintenance')
   const last = /(?:最后验证 DSH|last verified on DSH) ([\w.+-]+)/iu.exec(message)?.[1]?.replace(/\.$/u, '')
-  check(last === lastVerifiedDsh, `expected lastVerifiedDsh ${lastVerifiedDsh}`)
+  const expected = data.dsh.verified.at(-1)
+  const unverified = /未实测 DSH|not verified on DSH/iu.test(message)
+  check(last === expected && unverified === !expected, expected ? `expected last verification on DSH ${expected}` : 'expected explicit unverified notice')
   check(/历史版本与 tags 保留|historical versions and tags are retained/iu.test(message), 'missing retention of historical versions and tags')
   check(links.some(link => link.url === '../docs/deprecated-bundles.md'), 'missing link to ../docs/deprecated-bundles.md')
   const none = /无替代|no replacement/iu.test(message)
@@ -119,17 +120,15 @@ export function readMaintenance(bundles, tags = new Map()) {
       validate(value, manifest, tags, file)
       return value
     })
-    if (data.status === 'active') {
-      const { tag } = data.dsh.reference
-      const expected = tag.slice('dsh-v'.length)
-      at(join(dir, 'package.json'), () => {
-        for (const [name, pin] of Object.entries(manifest.devDependencies ?? {})) {
-          if (name.startsWith('@deepseek-ai/dsh-')) {
-            check(pin === expected, `devDependencies.${name}: expected ${expected} from ${tag}, got ${pin}`)
-          }
+    const { tag } = data.dsh.reference
+    const expected = tag.slice('dsh-v'.length)
+    at(join(dir, 'package.json'), () => {
+      for (const [name, pin] of Object.entries(manifest.devDependencies ?? {})) {
+        if (name.startsWith('@deepseek-ai/dsh-')) {
+          check(pin === expected, `devDependencies.${name}: expected ${expected} from ${tag}, got ${pin}`)
         }
-      })
-    }
+      }
+    })
     checkTitles(bundle, data.status === 'deprecated')
     const readme = join(dir, 'README.md')
     at(readme, () => checkReadme(readFileSync(readme, 'utf8'), data))

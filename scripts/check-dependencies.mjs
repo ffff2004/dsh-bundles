@@ -5,7 +5,7 @@ import { parse } from 'yaml'
 import { readBundlePolicy, readPolicy } from './dsh-policy.mjs'
 import { checkSections, hostImports } from './host-imports.mjs'
 import { checkClientManifest } from './client-policy.mjs'
-import { discoverBundles, legacySharedPackages, unusedPeerContracts } from './dependency-policy.mjs'
+import { discoverBundles, unusedPeerContracts } from './dependency-policy.mjs'
 
 const options = { includePrerelease: true }
 const validRange = range => typeof range === 'string' && range.trim() !== ''
@@ -28,10 +28,6 @@ try {
       const policy = readBundlePolicy(root, bundle)
       const uses = hostImports(bundle, policy, message => errors.push(`${bundle.path}/${message}`))
       files += uses.files
-      if (!policy) {
-        uses.shared = legacySharedPackages
-        uses.knownShared = legacySharedPackages
-      }
       const { runtimeImports, shared, owned } = uses
       checkSections(pkg, uses, fail)
       if (!validRange(pkg.engines?.dsh)) fail('engines.dsh must be a non-empty valid SemVer range')
@@ -42,9 +38,9 @@ try {
       ])
       for (const name of declared) {
         const dsh = name.startsWith('@deepseek-ai/dsh-')
-        const devOnly = policy && dsh && name in dev && !(name in deps) && !(name in (pkg.optionalDependencies ?? {}))
+        const devOnly = dsh && name in dev && !(name in deps) && !(name in (pkg.optionalDependencies ?? {}))
         if (name.startsWith('@deepseek-ai/') && !shared.has(name) && !owned.has(name)
-          && name !== '@deepseek-ai/schemastery' && !devOnly && !(policy && runtimeImports.has(name))) {
+          && name !== '@deepseek-ai/schemastery' && !devOnly && !runtimeImports.has(name)) {
           fail(`${name}: classify explicitly as shared-instance or owned/stateless`)
         }
         if ((shared.has(name) || dsh) && name in dev && !semver.valid(dev[name])) {

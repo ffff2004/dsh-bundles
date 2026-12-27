@@ -3,16 +3,6 @@ import { isBuiltin } from 'node:module'
 import { join, relative, resolve } from 'node:path'
 import { parse } from 'yaml'
 
-// Frozen package-level policy for deprecated bundles without an implementation tag.
-export const legacySharedPackages = new Set([
-  '@deepseek-ai/cordis',
-  ...[
-    'agent', 'agent-instructions', 'agent-tool-presentation',
-    'compaction-tool-result-pruner', 'launch-environment', 'llm', 'llm-pi-ai',
-    'persona', 'scope', 'skill-filesystem', 'system-prompt', 'tool-bash', 'tool-fs',
-    'tool-subagent', 'tool-web', 'tools',
-  ].map(name => `@deepseek-ai/dsh-${name}`),
-])
 export const unusedPeerContracts = {
   '@ffff2004-dsh-packages/codex-live': {
     '@deepseek-ai/cordis': 'The host supplies the Cordis ctx passed to apply(); no direct import is needed.',

@@ -2,9 +2,6 @@ import { statSync } from 'node:fs'
 import { join } from 'node:path'
 import { readBundlePolicy } from './dsh-policy.mjs'
 
-// Deprecated bundles have no implementation reference; freeze their previous policy.
-const legacyPlatformModules = ['react', '@deepseek-ai/dsh-client-ui-primitives']
-
 export function checkClientManifest({ dir, manifest }, fail) {
   const client = manifest.dsh.client
   const target = manifest.exports?.['./client']
@@ -94,7 +91,7 @@ export function clientRule(bundle) {
             context.report({ node: program, message: 'Only one top-level window.__ModuleLoader__.load registration is allowed, directly or in a synchronous IIFE' })
             return
           }
-          checkRegistration(context, call, bundle.manifest.name, policy ? policy.platformModules : legacyPlatformModules)
+          checkRegistration(context, call, bundle.manifest.name, policy.platformModules)
         },
       }
     },

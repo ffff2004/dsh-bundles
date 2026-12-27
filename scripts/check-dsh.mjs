@@ -42,7 +42,7 @@ function snapshot(repo, tag) {
   return { commit, paths, versions }
 }
 
-function inspect({ dir, manifest }, tag, { paths, versions }, fail) {
+function inspect({ dir, manifest }, tag, { paths, versions }, fail, checkDocs) {
   const checkRange = (label, value, range) => {
     if (!semver.satisfies(value, range, { includePrerelease: true })) fail(label + ': ' + value + ' outside ' + range)
   }
@@ -70,7 +70,7 @@ function inspect({ dir, manifest }, tag, { paths, versions }, fail) {
     }
     node.children?.forEach(visit)
   }
-  visit(markdown.parse(readFileSync(join(dir, 'reference.md'), 'utf8')))
+  if (checkDocs) visit(markdown.parse(readFileSync(join(dir, 'reference.md'), 'utf8')))
 }
 
 function main() {
@@ -109,13 +109,12 @@ function main() {
     }
     return snapshots.get(tag)
   }
-  // The development baseline can be newer than every active bundle.
+  // The development baseline can be newer than every bundle.
   if (!values.bundle && !values.tag) load(reference.tag)
   let count = 0
   let skipped = 0
   for (const bundle of bundles) {
     const data = records.get(bundle.manifest.name)
-    if (data.status === 'deprecated') continue
     const tag = values.tag ?? (values.target ? reference.tag : data.dsh.reference.tag)
     const source = load(tag)
     if (!source) {
@@ -125,17 +124,16 @@ function main() {
     count++
     const fail = message => errors.add(`${bundle.path} [${tag}]: ${message}`)
     try {
-      inspect(bundle, tag, source, fail)
+      inspect(bundle, tag, source, fail, data.status === 'active')
       const imports = hostImports(bundle, source.policy, fail)
       checkSections(bundle.manifest, imports, fail)
     } catch (error) {
       fail(error.message)
     }
   }
-  if (values.bundle !== undefined && !count && !errors.size) throw new Error('Deprecated bundle: ' + values.bundle)
   for (const message of errors) console.error(message)
-  if (skipped) console.error(`Skipped ${skipped} active bundle${skipped === 1 ? '' : 's'} because the tag could not be loaded`)
-  console.log(`Checked ${count} active bundles, ${errors.size} errors`)
+  if (skipped) console.error(`Skipped ${skipped} bundle${skipped === 1 ? '' : 's'} because the tag could not be loaded`)
+  console.log(`Checked ${count} bundles, ${errors.size} errors`)
   if (errors.size) process.exitCode = 1
 }
 

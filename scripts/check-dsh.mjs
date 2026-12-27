@@ -110,12 +110,18 @@ function main() {
     return snapshots.get(tag)
   }
   // The development baseline can be newer than every bundle.
-  if (!values.bundle && !values.tag) load(reference.tag)
+  const target = values.tag ?? (values.target ? reference.tag : undefined)
+  if (values.bundle === undefined) load(target ?? reference.tag)
+  let deprecated = 0
   let count = 0
   let skipped = 0
   for (const bundle of bundles) {
     const data = records.get(bundle.manifest.name)
-    const tag = values.tag ?? (values.target ? reference.tag : data.dsh.reference.tag)
+    if (target && values.bundle === undefined && data.status === 'deprecated') {
+      deprecated++
+      continue
+    }
+    const tag = target ?? data.dsh.reference.tag
     const source = load(tag)
     if (!source) {
       skipped++
@@ -132,6 +138,7 @@ function main() {
     }
   }
   for (const message of errors) console.error(message)
+  if (deprecated) console.error(`Skipped ${deprecated} deprecated bundle${deprecated === 1 ? '' : 's'} during migration assessment`)
   if (skipped) console.error(`Skipped ${skipped} bundle${skipped === 1 ? '' : 's'} because the tag could not be loaded`)
   console.log(`Checked ${count} bundles, ${errors.size} errors`)
   if (errors.size) process.exitCode = 1

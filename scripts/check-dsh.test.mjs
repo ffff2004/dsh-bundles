@@ -66,6 +66,10 @@ test('deprecated bundles keep upstream checks without maintaining historical sou
   write('example/README.md', '# Example\n\n> Deprecated: Maintenance has ended. Not verified on DSH. No replacement. Historical versions and tags are retained. [Policy](../docs/deprecated-bundles.md)')
   write('example/reference.md', '`packages/tool/missing.ts`')
   run(0, '--bundle', 'demo')
+  for (const args of [['--target'], ['--tag', 'dsh-v2.0.0']]) {
+    assert.match(run(0, ...args), /Skipped 1 deprecated bundle/u)
+    assert.match(run(1, ...args, '--bundle', 'demo'), /engines\.dsh/u)
+  }
   write('example/index.js', "import { write } from '@deepseek-ai/dsh-llm'")
   assert.match(run(1), /dsh-llm#write unclassified/u)
 })

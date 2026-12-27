@@ -1,8 +1,9 @@
 import { statSync } from 'node:fs'
 import { join } from 'node:path'
+import { readBundlePolicy } from './dsh-policy.mjs'
 
-// Reviewed subset of the web host's PLATFORM_MODULES, not npm dependencies.
-const platformModules = new Set(['react', '@deepseek-ai/dsh-client-ui-primitives'])
+// Deprecated bundles have no implementation reference; freeze their previous policy.
+const legacyPlatformModules = ['react', '@deepseek-ai/dsh-client-ui-primitives']
 
 export function checkClientManifest({ dir, manifest }, fail) {
   const client = manifest.dsh.client
@@ -33,7 +34,7 @@ function registrationSite(program, call) {
     && body.body.some(node => node.type === 'ExpressionStatement' && node.expression === call))
 }
 
-function checkRegistration(context, call, name) {
+function checkRegistration(context, call, name, platformModules) {
   const report = (node, message) => context.report({ node, message })
   const [record] = call.arguments
   if (call.arguments.length !== 1 || record.type !== 'ObjectExpression'
@@ -58,16 +59,17 @@ function checkRegistration(context, call, name) {
     const use = ref.parent
     if (use.type !== 'CallExpression' || use.callee !== ref || use.optional
       || use.arguments.length !== 1 || use.arguments[0].type !== 'Literal'
-      || !platformModules.has(use.arguments[0].value)) {
-      report(ref, `Call the factory loader directly with one allowed platform module literal: ${[...platformModules].join(', ')}`)
+      || !platformModules.includes(use.arguments[0].value)) {
+      report(ref, `Call the factory loader directly with one allowed platform module literal: ${platformModules.join(', ')}`)
     }
   }
 }
 
-export function clientRule({ manifest }) {
+export function clientRule(bundle) {
   return {
     meta: { schema: [] },
     create(context) {
+      const policy = readBundlePolicy(context.cwd, bundle)
       const loaders = []
       return {
         'ImportDeclaration, ExportNamedDeclaration, ExportDefaultDeclaration, ExportAllDeclaration, ImportExpression, MetaProperty[meta.name="import"]'(node) {
@@ -92,7 +94,7 @@ export function clientRule({ manifest }) {
             context.report({ node: program, message: 'Only one top-level window.__ModuleLoader__.load registration is allowed, directly or in a synchronous IIFE' })
             return
           }
-          checkRegistration(context, call, manifest.name)
+          checkRegistration(context, call, bundle.manifest.name, policy ? policy.platformModules : legacyPlatformModules)
         },
       }
     },

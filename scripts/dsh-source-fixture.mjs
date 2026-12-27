@@ -24,6 +24,7 @@ export function fixture(t) {
   write('.git-fixture/packages/loader/package.json', { name: '@deepseek-ai/cordis-plugin-loader', version: '3.0.0' })
   function release(version, name) {
     write('.git-fixture/packages/tool/package.json', { name, version, description: '工具' })
+    write('.git-fixture/packages/client/web/src/platform.ts', `export const PLATFORM_MODULES = ['web-${version}'] as const`)
     write('.git-fixture/scripts/package-dependency-policy.ts', `
       const safe: readonly string[] = ['@deepseek-ai/dsh-util']
       export const PACKAGE_DEPENDENCY_POLICY = {

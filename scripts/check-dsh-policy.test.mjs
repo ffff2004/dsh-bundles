@@ -9,8 +9,11 @@ test('offline snapshots are reproducible and check:dsh detects edited policy dat
   const { run, write, sync, cwd, old } = fixture(t)
   const file = 'scripts/dsh-policies/' + old.tag + '.json'
   const original = readFileSync(join(cwd, file), 'utf8')
-  write(file, { ...JSON.parse(original), duplicateSafePackages: [] })
-  assert.match(run(1), /sync:dsh-policy/u)
+  assert.deepEqual(JSON.parse(original).platformModules, ['web-1.0.0'])
+  for (const patch of [{ duplicateSafePackages: [] }, { platformModules: [] }]) {
+    write(file, { ...JSON.parse(original), ...patch })
+    assert.match(run(1), /sync:dsh-policy/u)
+  }
   sync()
   assert.equal(readFileSync(join(cwd, file), 'utf8'), original)
   run(0)
@@ -43,6 +46,7 @@ test('snapshots reject blank names and non-host specifiers', t => {
   const file = 'scripts/dsh-policies/' + old.tag + '.json'
   const original = JSON.parse(readFileSync(join(cwd, file), 'utf8'))
   for (const [patch, pattern] of [
+    [{ platformModules: ['react', 'react'] }, /expected unique policy strings/u],
     [{ duplicateSafePackages: ['   '] }, /expected unique policy strings/u],
     [{ safeHostDependencyExports: { '': ['x'] } }, /invalid policy specifier/u],
     [{ peerRequiredHostExports: { lodash: ['x'] } }, /invalid policy specifier/u],

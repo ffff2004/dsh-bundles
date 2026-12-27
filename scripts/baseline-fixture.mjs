@@ -18,6 +18,7 @@ export function writePolicy(root, reference = fixtureReference, overrides = {}) 
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, reference.tag + '.json'), JSON.stringify({
     ...reference,
+    platformModules: ['react', '@deepseek-ai/dsh-client-ui-primitives'],
     duplicateSafePackages: ['@deepseek-ai/dsh-util'],
     safeHostDependencyExports: { '@deepseek-ai/schemastery': ['default'], '@deepseek-ai/dsh-llm': ['render'] },
     peerRequiredHostExports: { '@deepseek-ai/dsh-llm': ['Service'] },

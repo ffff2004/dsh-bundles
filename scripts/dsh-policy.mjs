@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import { join } from 'node:path'
 import { Linter } from 'eslint'
-import { check, fields, version } from './dsh-baseline.mjs'
+import { parse } from 'yaml'
+import { at, check, fields, version } from './dsh-baseline.mjs'
 import { packageName } from './dependency-policy.mjs'
 
 const keys = ['duplicateSafePackages', 'safeHostDependencyExports', 'peerRequiredHostExports']
@@ -15,12 +16,13 @@ export function policyPath(root, tag) {
 }
 
 function validate(data, { tag, commit }) {
-  fields(data, 'policy', ['tag', 'commit', ...keys])
+  fields(data, 'policy', ['tag', 'commit', 'platformModules', ...keys])
   check(data.tag === tag && data.commit === commit, 'snapshot reference mismatch')
   function strings(values) {
     check(Array.isArray(values) && values.every(v => typeof v === 'string' && v === v.trim() && v.length)
       && new Set(values).size === values.length, 'expected unique policy strings')
   }
+  strings(data.platformModules)
   strings(data.duplicateSafePackages)
   for (const key of keys.slice(1)) {
     const table = data[key]
@@ -46,9 +48,20 @@ export function readPolicy(root, reference) {
   }
 }
 
+export function readBundlePolicy(root, bundle) {
+  const file = join(bundle.dir, 'maintenance.yaml')
+  return at(file, () => {
+    const data = parse(readFileSync(file, 'utf8'))
+    if (data?.status === 'deprecated') return null
+    check(data?.status === 'active', 'status must be active or deprecated')
+    check(data.dsh?.reference?.tag && data.dsh.reference.commit, 'missing dsh.reference tag or commit')
+    return readPolicy(root, data.dsh.reference)
+  })
+}
+
 // Follow only top-level const bindings referenced by the exported policy.
 // Reject spreads, computed keys and executable expressions instead of evaluating TS.
-function extract(source) {
+function extract(source, exportName) {
   const bindings = new Map()
   let exported
   const rule = {
@@ -61,7 +74,7 @@ function extract(source) {
           for (const item of declaration.declarations) {
             if (item.id.type !== 'Identifier') continue
             bindings.set(item.id.name, item.init)
-            if (row.type === 'ExportNamedDeclaration' && item.id.name === 'PACKAGE_DEPENDENCY_POLICY') exported = item.init
+            if (row.type === 'ExportNamedDeclaration' && item.id.name === exportName) exported = item.init
           }
         }
       },
@@ -89,6 +102,7 @@ function extract(source) {
       return item.value
     })
   }
+  if (exportName === 'PLATFORM_MODULES') return list(exported)
   const policy = entries(exported)
   return Object.fromEntries(keys.map(key => {
     const value = policy.get(key)
@@ -99,7 +113,14 @@ function extract(source) {
 }
 
 export function upstreamPolicy(repo, tag, commit) {
-  const source = execFileSync('git', ['--no-lazy-fetch', '-C', repo, 'show', commit + ':scripts/package-dependency-policy.ts'],
-    { encoding: 'utf8', stdio: 'pipe' })
-  return validate({ tag, commit, ...extract(source) }, { tag, commit })
+  function read(path, name) {
+    const source = execFileSync('git', ['--no-lazy-fetch', '-C', repo, 'show', commit + ':' + path],
+      { encoding: 'utf8', stdio: 'pipe' })
+    return at(`${tag}:${path}`, () => extract(source, name))
+  }
+  return validate({
+    tag, commit,
+    ...read('scripts/package-dependency-policy.ts', 'PACKAGE_DEPENDENCY_POLICY'),
+    platformModules: read('packages/client/web/src/platform.ts', 'PLATFORM_MODULES'),
+  }, { tag, commit })
 }

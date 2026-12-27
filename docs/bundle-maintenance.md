@@ -6,7 +6,7 @@
 
 <!-- sync:baseline -->
 
-当前基线为 DSH `dsh-v0.4.0-alpha.1`（`e018ed8b99eca2bef24dcd5299146e4e9ab002c4`），新包默认使用 `engines.dsh` 范围 `>=0.4.0-alpha.1 <0.5.0-0`。
+当前基线为 DSH `dsh-v0.4.0-rc.1`（`a27af8b2726eccfcbdbffc1c79b5100248bb81bc`），新包默认使用 `engines.dsh` 范围 `>=0.4.0-rc.1 <0.5.0-0`。
 
 <!-- /sync:baseline -->
 

@@ -20,10 +20,10 @@ function workspace(t) {
   writePolicy(root)
   writeFileSync(join(root, 'dsh.yaml'), JSON.stringify({ reference: fixtureReference }))
   writeFileSync(join(root, 'pnpm-workspace.yaml'), "packages: ['*']\n")
-  function add(folder, source, edit = () => {}) {
+  function add(folder, source, edit = () => {}, reference = fixtureReference) {
     const dir = join(root, folder)
     mkdirSync(dir)
-    writeFileSync(join(dir, 'maintenance.yaml'), JSON.stringify({ status: 'active', dsh: { reference: fixtureReference } }))
+    writeFileSync(join(dir, 'maintenance.yaml'), JSON.stringify({ status: 'active', dsh: { reference } }))
     const name = `@ffff2004-dsh-packages/${folder}`
     const manifest = {
       name, version: '1.0.0', engines: { dsh: '^1.0.0' },
@@ -43,7 +43,7 @@ function workspace(t) {
     assert.equal(result.status, expected, result.stdout + result.stderr)
     return result.stdout + result.stderr
   }
-  return { add, run }
+  return { root, add, run }
 }
 
 test('direct and IIFE clients use host modules without npm dependencies; host-only bundles need no client', t => {
@@ -54,6 +54,28 @@ test('direct and IIFE clients use host modules without npm dependencies; host-on
   add('arrow', `;(() => { window.__ModuleLoader__.load({id:'NAME', factory: () => ({})}) })()`)
   run('eslint', 0)
   run('policy', 0)
+})
+
+test('client loader follows each bundle snapshot, not the workspace default', t => {
+  const { root, add, run } = workspace(t)
+  const other = { tag: 'dsh-v1.1.0', commit: 'b'.repeat(40) }
+  writePolicy(root, other, { platformModules: ['react/jsx-runtime'] })
+  const source = registration("require('react/jsx-runtime')")
+  add('supported', source, undefined, other)
+  run('eslint', 0)
+  add('unsupported', source)
+  add('removed', registration("require('react')"), undefined, other)
+  const results = JSON.parse(run('eslint', 1))
+  for (const folder of ['unsupported', 'removed']) {
+    const file = results.find(row => row.filePath.endsWith(`/${folder}/client.js`))
+    assert.ok(file.messages.some(m => m.ruleId === 'client/registration'))
+  }
+})
+
+test('client lint fails instead of falling back when the bundle snapshot is missing', t => {
+  const { add, run } = workspace(t)
+  add('missing', registration("require('react')"), undefined, { tag: 'dsh-v1.1.0', commit: 'b'.repeat(40) })
+  assert.match(run('eslint', 2), /sync:dsh-policy/u)
 })
 
 test('dependency CLI requires web declaration, exact export and root file in all directions', t => {

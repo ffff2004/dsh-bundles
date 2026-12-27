@@ -22,11 +22,15 @@
 
 [检查器](<../scripts/host-imports.mjs>)按完整模块路径和原始导出名检查 `@deepseek-ai/` 生产引用。别名和具名转导出保留原名，默认导入记为 `default`，命名空间、星号转导出、动态导入及 Node require 记为 `*`，仅副作用导入记为 `(side effect)`。同一包跨文件混用时，共享实例要求优先。未分类的导出仍会报错。
 
-Cordis 单独按共享实例处理。上游未覆盖的外部 bundle 用法经人工复核后可在 `localPeers` 补充精确的共享导出。上游已有分类始终优先。浏览器 loader、测试依赖、宿主契约和安装检查继续按本仓库规则处理。
+Cordis 单独按共享实例处理。上游未覆盖的外部 bundle 用法经人工复核后可在 `localPeers` 补充精确的共享导出。上游已有分类始终优先。测试依赖、宿主契约和安装检查继续按本仓库规则处理。
 
 没有生产引用的 peer 仍须属于共享实例包。维护中包除 Cordis 外，须有上游或本地策略要求共享的导出。宿主注入的例外须在 [`unusedPeerContracts`](<../scripts/dependency-policy.mjs>) 按 bundle 和包名记录原因。例外只豁免使用量检查，移除 peer 或新增生产引用后须删除例外。
 
 `@deepseek-ai/` 下的生产引用必须落入上游策略或 `localPeers`；普通第三方库和策略判定为可独立安装的导出放入 `dependencies`。仅测试使用的 `@deepseek-ai/dsh-*` 只需在 `devDependencies` 声明，其上游存在性与版本由 `pnpm check:dsh` 核对。`localPeers` 对所有维护中包生效，上游升级时需复核。
+
+### 浏览器平台模块
+
+快照中的 `platformModules` 取自上游 `packages/client/web/src/platform.ts` 的 `PLATFORM_MODULES`。浏览器 loader 按本包基线检查，不使用 Host 导出分类。详见[浏览器约束](<client-bundle-constraints.md>)。
 
 ### 同步策略
 

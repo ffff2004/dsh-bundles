@@ -21,12 +21,12 @@
 ## 对照本地 DSH 源码
 
 ```bash
-pnpm check:dsh                                  # 各维护中包自身基准
+pnpm check:dsh                                  # 全部包各自的实现基准
 pnpm check:dsh --target                         # 根开发基线
 pnpm check:dsh --target --bundle lean-preset    # 也可将 --target 换为 --tag dsh-v<版本>
 ```
 
-默认从 `~/repos/deepseek-harness` 读取 Git 对象，可用 `--dsh-repo` 指定目录。命令不联网、不切换工作树，缺少 tag 或对象会报错。`--bundle` 可用短包名、完整包名或源码目录。全量检查跳过弃用包的实现基准与依赖检查；其维护记录和文档仍会校验。`pnpm check` 只运行临时仓库测试，不要求上游 checkout。
+默认从 `~/repos/deepseek-harness` 读取 Git 对象，可用 `--dsh-repo` 指定目录。命令不联网、不切换工作树，缺少 tag 或对象会报错。`--bundle` 可用短包名、完整包名或源码目录。弃用包也按冻结基准检查，但不核对历史 `reference.md` 的源码路径。`--target` 和 `--tag` 只评估目标版本，不更新基准。批量迁移评估跳过弃用包并报告数量；显式指定 `--bundle` 时仍可评估弃用包。`pnpm check` 只运行临时仓库测试，不要求上游 checkout。
 
 [检查器](<../scripts/check-dsh.mjs>)比对已记录 tag 的提交、依赖策略快照和运行时导出分类、宿主范围、DSH 和 Cordis 依赖版本、patch 中静态 DSH 插件的包名，以及 `reference.md` 行内代码中以 `packages/`、`apps/`、`scripts/` 或 `vendor/` 开头的路径。诊断汇总后以非零状态退出。迁移评估也会报告旧版本声明，需结合缺包和路径变化判断工作量。子路径导出、符号语义、动态装配和实际运行仍需人工验证。
 
@@ -46,7 +46,7 @@ pnpm new:bundle example --dir example-source --client \
 
 ## 更新维护记录
 
-1. 建立 `maintenance.yaml`。维护中示例：[github-link](<../github-link/maintenance.yaml>)。`status: active` 时，`dsh.reference.tag`（`dsh-v<版本>`）就是实现与单元测试基准；`commit` 是该 tag 对应的完整 DSH 源码 SHA。`dsh.verified` 只列实际运行验证过的 DSH 版本，没有记录写 `[]`。升级基准不自动增加实测记录。
+1. 建立 `maintenance.yaml`。维护中示例：[github-link](<../github-link/maintenance.yaml>)。无论维护状态，`dsh.reference.tag`（`dsh-v<版本>`）就是实现与单元测试基准；`commit` 是该 tag 对应的完整 DSH 源码 SHA。`dsh.verified` 只列实际运行验证过的 DSH 版本，按实测时间从早到晚排列；重复验证同一版本时将它移到末尾，没有记录写 `[]`。升级基准不自动增加实测记录。
 2. 在 `locale/zh.json` 的 `meta.description` 写面向用户的单行纯文本简介，不使用 Markdown 或表格分隔符。用 `exports["./locale/*.json"]` 导出语言文件。[市场生成器](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/apps/plugin-market-generator/src/metadata.ts) 通过 `locale/en.json` 定位语言目录，英文简介由该文件或 `package.json` 的 `description` 提供。修改市场文案时按 [Changesets 约定](<../.changeset/README.md>) 提交变更说明。
 3. 按下面的模板放置同步标记。执行 `pnpm sync:docs`，连同源数据提交生成结果。`pnpm lint` 只检查，不改文件。
 
@@ -70,7 +70,7 @@ pnpm new:bundle example --dir example-source --client \
 
 在区块之后用行内代码标明相对 DSH 仓库根的源码路径（例如 `packages/.../index.ts`）和关键符号；解释依赖的行为、取舍与升级风险。其他外部资料优先引用一手来源。
 
-弃用时按[弃用流程](<deprecated-bundles.md>)切换维护记录，填写 `deprecation.lastVerifiedDsh` 和 `replacement`（[无替代品](<../zotero-select/maintenance.yaml>)写 `null`，有则提供[名称和 URL](<../preview-path/maintenance.yaml>)）。不再同步该包内的历史文档。
+弃用时按[弃用流程](<deprecated-bundles.md>)切换维护记录，保留 `dsh` 并冻结实现基准，只需另填 `deprecation.replacement`（[无替代品](<../zotero-select/maintenance.yaml>)写 `null`，有则提供[名称和 URL](<../preview-path/maintenance.yaml>)）。不再同步该包内的历史文档。
 
 ## Review 边界
 

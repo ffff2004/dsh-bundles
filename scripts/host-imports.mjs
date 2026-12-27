@@ -38,7 +38,7 @@ export function hostImports(bundle, policy, fail) {
           const name = packageName(spec)
           if (!name || name === bundle.manifest.name) return
           runtimeImports.add(name)
-          if (!policy || !name.startsWith('@deepseek-ai/') || name === '@deepseek-ai/cordis') return
+          if (!name.startsWith('@deepseek-ai/') || name === '@deepseek-ai/cordis') return
           for (const symbol of exportNames(node)) {
             if (policy.duplicateSafePackages.includes(name) || policy.safeHostDependencyExports[spec]?.includes(symbol)) {
               owned.add(name)
@@ -59,14 +59,12 @@ export function hostImports(bundle, policy, fail) {
   }
   // A host-injected peer has no import to classify. Never override an
   // actual safe-only import or an upstream duplicate-safe decision.
-  if (policy) {
-    for (const [spec, symbols] of [...Object.entries(policy.peerRequiredHostExports), ...Object.entries(localPeers)]) {
-      const name = packageName(spec)
-      if (!name || policy.duplicateSafePackages.includes(name)) continue
-      if (!symbols.some(symbol => !policy.safeHostDependencyExports[spec]?.includes(symbol))) continue
-      knownShared.add(name)
-      if (name in (bundle.manifest.peerDependencies ?? {}) && !runtimeImports.has(name)) shared.add(name)
-    }
+  for (const [spec, symbols] of [...Object.entries(policy.peerRequiredHostExports), ...Object.entries(localPeers)]) {
+    const name = packageName(spec)
+    if (!name || policy.duplicateSafePackages.includes(name)) continue
+    if (!symbols.some(symbol => !policy.safeHostDependencyExports[spec]?.includes(symbol))) continue
+    knownShared.add(name)
+    if (name in (bundle.manifest.peerDependencies ?? {}) && !runtimeImports.has(name)) shared.add(name)
   }
   for (const name of shared) owned.delete(name)
   return { runtimeImports, shared, knownShared, owned, files: files.length }

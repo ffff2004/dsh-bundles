@@ -12,7 +12,7 @@ test('checks annotated tags independently of HEAD and accumulates migration diag
   write('example/reference.md', '`packages/tool/missing.ts`')
   const errors = run(1, '--target')
   for (const text of ['engines.dsh', 'devDependencies', 'patch.yml', 'packages/tool/missing.ts', 'dsh-llm#read unclassified']) assert.ok(errors.includes(text), errors)
-  assert.match(run(1, '--tag', 'dsh-v3.0.0'), /Skipped 1 active bundle/u)
+  assert.match(run(1, '--tag', 'dsh-v3.0.0'), /Skipped 1 bundle/u)
   assert.match(run(1, '--bundle', 'unknown'), /unknown/u)
   assert.match(run(1, '--target', '--tag', old.tag), /--target/u)
 })
@@ -56,4 +56,20 @@ test('reference.md paths normalize ./ prefixes and line suffixes', t => {
   run(0)
   write('example/reference.md', '`./packages/tool/missing.ts:12`')
   assert.match(run(1), /missing \.\/packages\/tool\/missing\.ts:12/u)
+})
+
+test('deprecated bundles keep upstream checks without maintaining historical source links', t => {
+  const { run, write, old } = fixture(t)
+  write('example/maintenance.yaml', { status: 'deprecated', dsh: { reference: old, verified: [] }, deprecation: { replacement: null } })
+  write('example/locale/zh.json', { meta: { title: '【已弃用】示例', description: '示例' } })
+  write('example/locale/en.json', { meta: { title: '[Deprecated] Example', description: 'Example' } })
+  write('example/README.md', '# Example\n\n> Deprecated: Maintenance has ended. Not verified on DSH. No replacement. Historical versions and tags are retained. [Policy](../docs/deprecated-bundles.md)')
+  write('example/reference.md', '`packages/tool/missing.ts`')
+  run(0, '--bundle', 'demo')
+  for (const args of [['--target'], ['--tag', 'dsh-v2.0.0']]) {
+    assert.match(run(0, ...args), /Skipped 1 deprecated bundle/u)
+    assert.match(run(1, ...args, '--bundle', 'demo'), /engines\.dsh/u)
+  }
+  write('example/index.js', "import { write } from '@deepseek-ai/dsh-llm'")
+  assert.match(run(1), /dsh-llm#write unclassified/u)
 })

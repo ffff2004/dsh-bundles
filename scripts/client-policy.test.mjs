@@ -72,6 +72,22 @@ test('client loader follows each bundle snapshot, not the workspace default', t 
   }
 })
 
+test('deprecated clients use their frozen platform modules, not a legacy list', t => {
+  const { root, add, run } = workspace(t)
+  const reference = { tag: 'dsh-v1.1.0', commit: 'c'.repeat(40) }
+  writePolicy(root, reference, { platformModules: ['react/jsx-runtime'] })
+  function archived(folder, spec) {
+    add(folder, registration(`require('${spec}')`))
+    writeFileSync(join(root, folder, 'maintenance.yaml'), JSON.stringify({
+      status: 'deprecated', dsh: { reference, verified: [] }, deprecation: { replacement: null },
+    }))
+  }
+  archived('supported', 'react/jsx-runtime')
+  run('eslint', 0)
+  archived('unsupported', 'react')
+  assert.match(run('eslint', 1), /client\/registration/u)
+})
+
 test('client lint fails instead of falling back when the bundle snapshot is missing', t => {
   const { add, run } = workspace(t)
   add('missing', registration("require('react')"), undefined, { tag: 'dsh-v1.1.0', commit: 'b'.repeat(40) })

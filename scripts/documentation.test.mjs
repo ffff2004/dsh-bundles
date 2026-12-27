@@ -41,7 +41,7 @@ function fixture(t) {
   } })
   write('source/README.md', `# Package\n\n## 兼容性\n\n${block('compatibility')}\n\nRequires Git.\n`)
   write('source/reference.md', `# Reference\n\n${block('reference')}\n\n\`packages/a.ts\` → \`apply\`\n`)
-  write('old/maintenance.yaml', { status: 'deprecated', deprecation: { lastVerifiedDsh: '1.0.0', replacement: null } })
+  write('old/maintenance.yaml', { status: 'deprecated', dsh: { reference: baseline.reference, verified: ['1.0.0'] }, deprecation: { replacement: null } })
   write('old/locale/zh.json', { meta: { title: '【已弃用】旧包' } })
   write('old/locale/en.json', { meta: { title: '[Deprecated] Old', description: 'Old' } })
   write('old/README.md', '# 旧包\n\n> 已弃用：停止维护，最后验证 DSH `1.0.0`。无替代 bundle；历史版本与 tags 保留。[说明](../docs/deprecated-bundles.md)\n')

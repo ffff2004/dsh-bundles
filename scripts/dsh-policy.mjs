@@ -52,8 +52,7 @@ export function readBundlePolicy(root, bundle) {
   const file = join(bundle.dir, 'maintenance.yaml')
   return at(file, () => {
     const data = parse(readFileSync(file, 'utf8'))
-    if (data?.status === 'deprecated') return null
-    check(data?.status === 'active', 'status must be active or deprecated')
+    check(data?.status === 'active' || data?.status === 'deprecated', 'status must be active or deprecated')
     check(data.dsh?.reference?.tag && data.dsh.reference.commit, 'missing dsh.reference tag or commit')
     return readPolicy(root, data.dsh.reference)
   })

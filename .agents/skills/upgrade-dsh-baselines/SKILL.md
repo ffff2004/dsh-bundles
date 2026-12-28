@@ -10,7 +10,7 @@ description: 在 dsh-bundles 仓库升级 DSH 开发基线、迁移维护中的 
 ## 确定目标与差异
 
 1. 读目标仓库 `AGENTS.md`、`docs/bundle-maintenance.md` 和任务对应的策略文档。按仓库约定在独立 worktree 操作；已有专用分支就复用，记录起始提交。从 worktree 根执行检查，不覆盖用户修改。
-2. 未指定版本时，从 `~/repos/deepseek-harness` 的官方远端核对最新已发布 `dsh-v*`，按 SemVer 排序，包含已发布的预发布版。用发布记录或 `pnpm view @deepseek-ai/dsh versions --json` 交叉确认；npm `latest` 可能落后于 `next`。锁定 tag 和解引用后的完整 SHA。使用 Git 对象或临时 checkout，不移动用户分支。来源冲突或需要降级时先澄清。
+2. 按用户指定位置、当前工作区或仓库工具默认配置定位 DSH 源码，核对远端身份。非默认位置在所有 `check:dsh` 和 `sync:dsh-policy` 命令中传 `--dsh-repo <目录>`。未指定版本时，从官方远端核对最新已发布 `dsh-v*`，按 SemVer 排序，包含已发布的预发布版。用发布记录或 `pnpm view @deepseek-ai/dsh versions --json` 交叉确认；npm `latest` 可能落后于 `next`。锁定 tag 和解引用后的完整 SHA。使用 Git 对象或临时 checkout，不移动用户分支。来源冲突或需要降级时先澄清。
 3. 冻结安装后运行 `pnpm check:dsh` 区分已有问题，再用 `pnpm check:dsh --tag <tag>` 保存迁移诊断。按所有 `maintenance.yaml` 枚举维护中包，包含零诊断包。根已是目标版本也要检查各包；全部已对齐且无问题时不制造空变更。
 4. 从根和每个包各自的 reference 出发，按发布顺序查目标源码 `docs/upgrade-guide/v<T>/`（T 为离开的版本，含起点不含目标），按 `guide.md` 的 description 筛选相关指南。对照两端源码和真实调用复核导出、patch、配置、服务事件、浏览器插槽及数据格式。区分测试依赖过时、安装冲突和行为破坏，列出每包必改项、建议修正、可选增强及证据。
 
@@ -26,7 +26,7 @@ description: 在 dsh-bundles 仓库升级 DSH 开发基线、迁移维护中的 
 
 1. 按开发基线流程更新 `dsh.yaml`、新包默认范围、依赖和浏览器规范的核对记录、策略快照及必要的脚手架或工具链。逐包更新 reference、manifest、源码依据和锁文件。修复过时说明和行为测试缺口；仅测试自己的公开契约。无关功能增强留给报告。
 2. 运行 `pnpm sync:dsh-policy`、`pnpm sync:docs`。在干净副本用 `pnpm install --frozen-lockfile --strict-peer-dependencies` 验证目标安装。对保留下限的包，按旧版本分组在临时副本安装匹配的测试依赖并复跑；保留待发布的生产依赖和 peer 声明。不要拿旧源码测试冒充新包回兼验证。
-3. 在目标版及保留的旧下限分别用临时 HOME、DSH_HOME、profile、浏览器数据目录和独立环回端口启动真实宿主，核对版本，安装或链接当前包。按包验证用户可见行为，如预设对话、工具参数、技能发现、工作区链接和设置页。使用合成数据及本地模拟模型，不读取真实凭据或调用付费服务。记录实际覆盖和失败；退出时关闭自启进程并清理临时文件。
+3. 调用 `verify-dsh-bundles`，传入当前 worktree、目标版本及每个保留旧下限的包对应的最低版本。按返回的逐包、逐版本证据区分通过、失败和未验证；失败时修复并复验，阻塞时明确报告。
 4. 仅将实际运行验证通过的版本写入各包 `dsh.verified`，按维护规范保留适用历史，移除不再支持的记录。重新 `pnpm sync:docs`，运行 `pnpm check:dsh`、`pnpm check:dsh --target`、`pnpm check` 和 `git diff --check`。逐项处理失败，注明跳过项。
 5. 审查差异，按仓库约定提交本次变更；用 `pnpm exec changeset status --since <起始提交>` 确认发布范围。未获授权不推送、合并、发布或改动现用服务。
 

@@ -18,10 +18,11 @@
 
 ## 两种创造模式的额外能力
 
-- `@deepseek-ai/dsh-tool-cordis`：提供 `cordis_inspect_list/query`，只读发现 Host／Client 接口、配置、工具和 UI Slots，不能直接调用业务服务或修改运行环境。
+- `@deepseek-ai/dsh-tool-cordis`：提供 `cordis_inspect`（不传 `query` 查看目录，传入 `query` 查询具体条目），只读发现 Host／Client 接口、配置、工具和 UI Slots，不能直接调用业务服务或修改运行环境。
 - 在现有 `skill-filesystem` 中追加 `@deepseek-ai/dsh-agent-preset/skills` 目录；保留默认项目和用户技能目录。
-- `@deepseek-ai/dsh-plugin-manager/tools`：安装、启停和移除插件／bundle。
-- `@deepseek-ai/dsh-plugin-market/tools`：发现和安装市场插件。
+- 宿主提供 `profileContext` 时，还可使用以下工具：
+  - `plugin_market`：查看已配置的市场索引，搜索 bundle 并查询版本。
+  - `plugin_manager`：安装和移除 bundle，启停插件或整个 bundle。安装市场中的版本时，使用 `plugin_market` 返回的 `target` 和 `registry`。
 
 四个 preset 是独立的完整声明，不存在继承。维护时应同步基础插件清单，避免基础能力漂移。
 
@@ -42,6 +43,6 @@
 
 <!-- sync:compatibility -->
 
-实现和单元测试面向 DSH `0.4.0-alpha.1`。已在 `0.4.0-alpha.1` 上实测可用。
+实现和单元测试面向 DSH `0.4.0-rc.1`。已在 `0.4.0-alpha.1` 上实测可用。
 
 <!-- /sync:compatibility -->

@@ -10,7 +10,11 @@ const slot = 'conversation.session.header.utilities'
 const target = (repository, ...remotes) => ({ repository, url: `https://github.com/${repository}`, remotes })
 const fork = target('me/project', 'origin', 'backup')
 const upstream = target('org/project', 'upstream')
-const tree = { items: [{ workspaceId: 'workspace / 1', sessionIds: ['one'] }, { workspaceId: 'two', sessionIds: ['two'] }] }
+const createdAt = '2026-12-25T00:00:00Z'
+const tree = { items: ['one', 'two'].map(id => ({
+  workspaceId: id === 'one' ? 'workspace / 1' : id, defaultEnvironmentId: `env-${id}`,
+  path: `/projects/${id}`, title: id, sessionIds: [id], createdAt, updatedAt: createdAt,
+})) }
 
 function setup(fetch) {
   let plugin
@@ -102,11 +106,20 @@ test('a late response from the previous workspace cannot replace the new entry',
 })
 
 test('refreshes links when the current workspace environment changes', async t => {
-  let links = [fork]
-  const view = setup(async () => response(...links))
+  const refresh = Promise.withResolvers()
+  const calls = []
+  const view = setup(async url => {
+    calls.push(url)
+    return calls.length === 1 ? response(fork) : refresh.promise
+  })
   const ui = await mount(t, view('one'))
+  await renderer.act(async () => ui.update(view('one')))
+  assert.equal(calls.length, 1)
   assert.equal(ui.root.findByType('a').props.href, fork.url)
-  links = [fork, upstream]
+  // Adding a secondary directory changes updatedAt but not the main path or environment ID.
   await renderer.act(async () => ui.update(view('one', { updatedAt: '2026-12-26T00:00:00Z' })))
+  assert.deepEqual(calls, [calls[0], calls[0]])
+  assert.equal(ui.toJSON(), null)
+  await renderer.act(async () => refresh.resolve(response(fork, upstream)))
   assert.deepEqual(ui.root.findAllByType('a').map(a => a.props.href), [fork.url, upstream.url])
 })

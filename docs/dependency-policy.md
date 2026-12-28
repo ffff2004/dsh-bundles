@@ -79,4 +79,5 @@ Cordis 单独按共享实例处理。上游未覆盖的外部 bundle 用法经�
 
 ## 核对记录
 
+- `dsh-v0.4.0-rc.1` @ `a27af8b2726eccfcbdbffc1c79b5100248bb81bc`：`engines.dsh` 优先级与导出判定规则未变，`localPeers` 补充项仍适用。上游新增可独立安装的 `@deepseek-ai/dsh-util-text-detection` 和 `@deepseek-ai/dsh-util-text-secrets`，移除 `@deepseek-ai/dsh-ptc-runtime-node/configuration` 的 `resolvePersistentExecution` 共享分类；移除不代表允许独立安装。
 - `dsh-v0.4.0-alpha.1` @ `e018ed8b99eca2bef24dcd5299146e4e9ab002c4`：核对 `packages/boot/app-boot/src/plugin-compatibility.ts`。宿主有 `engines.dsh` 时只按该范围判断，缺失时才回退到 DSH peers。上游 `scripts/package-dependency-policy.ts` 对部分导出单独分类，本仓库按各包基准同步并核对该分类；导出名归一化（别名、默认导入、namespace/星号/动态导入/require、副作用导入）与未分类报错语义对照 `scripts/verify-package-dependencies.ts` 核对。

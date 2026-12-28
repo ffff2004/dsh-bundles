@@ -34,6 +34,7 @@
 
 升级 DSH 时按文件与符号复核，不记录行号；需要定位时直接 `rg` 符号名。
 
+- 启动图排序与注册队列：`packages/client/modules/src/boot-graph.ts` 的 `orderByModuleGraph`、`bootInjections`
 - 拼接与切分：`packages/client/modules/src/index.ts` 的 `buildComboScript`、`prepareSource`、`partitionComboRecords`
 - 平台模块表：`packages/client/web/src/platform.ts` 的 `PLATFORM_MODULES`
 - 注册与行校验：`packages/client/modules/src/client/manifest.ts` 的 `ClientBundleRegistration`；`packages/client/modules/src/index.ts` 的 `resolveMeta`
@@ -45,6 +46,7 @@
 
 按新到旧记录实现依据所对应的 DSH 源码版本，不代表 bundle 的兼容范围；兼容范围见各 bundle 的 manifest/README。
 
+- `dsh-v0.4.0-rc.1` @ `a27af8b2726eccfcbdbffc1c79b5100248bb81bc`：启动图排序和注册队列移至 `boot-graph.ts`，默认拼接与切分、隔离、平台模块表、注册及入口激活失败路径未变。仅核对源码，未实机复测。
 - `dsh-v0.4.0-alpha.1` @ `e018ed8b99eca2bef24dcd5299146e4e9ab002c4`：按源码核对默认拼接、脚本隔离、平台模块表和入口激活失败路径，未实机复测。
 - `dsh-v0.2.2-rc.5` @ `9c2670d3bce5275e0d1610272958121af87787bb`：按源码核对拼接、切分、平台模块表、注册与错误路径；未逐项实机复测。
 - `dsh-v0.2.1-rc.3` @ `1f81c047fc48fa190a683e469daa699857e9afe8`：初版记录为实测运行版本。

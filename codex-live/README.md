@@ -8,9 +8,11 @@
 
 <!-- sync:compatibility -->
 
-实现和单元测试面向 DSH `0.4.0-rc.1`。暂无实测记录。
+实现和单元测试面向 DSH `0.4.0-rc.1`。已在 `0.4.0-rc.1` 上实测可用。
 
 <!-- /sync:compatibility -->
+
+从 codex-live 2.x 升级到 3.x 前，请先将 DSH 升级至 `0.4.0-rc.1` 或该包支持的更新版本。仍使用 DSH `0.4.0-alpha` 系列时，请保留 codex-live 2.x。
 
 ## 行为
 

@@ -12,8 +12,6 @@
 
 <!-- /sync:compatibility -->
 
-从 codex-live 2.x 升级到 3.x 前，请先将 DSH 升级至 `0.4.0-rc.1` 或该包支持的更新版本。仍使用 DSH `0.4.0-alpha` 系列时，请保留 codex-live 2.x。
-
 ## 行为
 
 - 挂载时读一次缓存并注册 route；`llm/adapters-updated` 会让已打开的模型选择器刷新，无需重启。

@@ -48,6 +48,10 @@ function adapt(tool) {
  * Global definitions are intentionally adapted too: this is a Host-wide policy.
  */
 export function apply(ctx) {
+  watchTools(ctx, SHELL_NAMES, (name, scope) => ctx.tools.getRegistration(name, scope), adapt)
+}
+
+export function watchTools(ctx, names, lookup, adapt) {
   ctx.effect(() => {
     const patches = new Map()
     const listeners = []
@@ -62,8 +66,8 @@ export function apply(ctx) {
         const agents = ctx.agents.list()
         if (createdAgent !== undefined && !agents.includes(createdAgent)) agents.push(createdAgent)
         for (const scope of [undefined, ...agents]) {
-          for (const name of SHELL_NAMES) {
-            const tool = ctx.tools.getRegistration(name, scope)
+          for (const name of names) {
+            const tool = lookup(name, scope)
             if (tool !== undefined) visible.add(tool)
           }
         }
@@ -99,5 +103,5 @@ export function apply(ctx) {
       throw error
     }
     return dispose
-  }, 'shell-description.adaptation')
+  }, `${names.join('-')}.adaptation`)
 }

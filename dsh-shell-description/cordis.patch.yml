@@ -1,3 +1,5 @@
 - insert:
     - id: shell-description
       name: '@ffff2004-dsh-packages/shell-description'
+    - id: ptc-description
+      name: '@ffff2004-dsh-packages/shell-description/ptc'

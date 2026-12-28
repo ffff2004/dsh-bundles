@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "隐藏 Shell 描述参数",
-    "description": "在各 Agent 预设中隐藏一次性 bash、pwsh 工具的 description 参数及对应说明，保留执行兼容性。"
+    "title": "隐藏 Shell 和 PTC 描述参数",
+    "description": "隐藏一次性 bash、pwsh 和 PTC run_code 的 description 参数，默认用完整代码作为 PTC 调用标题。"
   }
 }

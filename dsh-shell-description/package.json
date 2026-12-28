@@ -9,17 +9,19 @@
     "url": "git+https://github.com/ffff2004/dsh-bundles.git",
     "directory": "dsh-shell-description"
   },
-  "description": "Hide the description argument of one-shot bash and pwsh tools across agent presets.",
+  "description": "Hide the description argument of one-shot bash, pwsh and PTC run_code.",
   "engines": {
     "dsh": ">=0.4.0-alpha.1 <0.5.0-0"
   },
   "exports": {
     ".": "./index.js",
     "./locale/*.json": "./locale/*.json",
-    "./icon": "./icon.svg"
+    "./icon": "./icon.svg",
+    "./ptc": "./ptc.js"
   },
   "files": [
     "index.js",
+    "ptc.js",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
@@ -36,6 +38,7 @@
     "@deepseek-ai/dsh-tool-bash": "0.4.0-rc.1",
     "@deepseek-ai/dsh-tool-pwsh": "0.4.0-rc.1",
     "@deepseek-ai/dsh-tool-registry-native": "0.4.0-rc.1",
+    "@deepseek-ai/dsh-tool-registry-ptc": "0.4.0-rc.1",
     "@deepseek-ai/dsh-tools": "0.4.0-rc.1"
   },
   "dsh": {

@@ -1,16 +1,11 @@
-# 隐藏 Shell 描述参数
+# 隐藏 Shell 和 PTC 描述参数
 
-Host 挂载的 Cordis bundle，适配 DSH 的一次性 `bash` / `pwsh`。
+安装后默认开启两行插件，可分别停用。两者都从模型可见的工具参数和说明中移除 `description`，无需模型重复概括命令或代码。
 
-## 动机
+- `shell-description`：适配一次性 `bash` / `pwsh`，不改变执行或展示回调，不影响 persistent shell。
+- `ptc-description`：适配 PTC `run_code`，同步清理 SDK 提示和示例。缺少 `description` 时，执行和展示都使用完整 `code` 原文，不截断、不改写原始调用参数。已有描述仍按原样使用。
 
-我想直接看到执行的命令，不需要描述，顺便省点 token。
-
-## 行为
-
-- 从各 agent 可见工具 schema 的 `properties`、`required` 中隐藏 `description`。
-- 删除工具说明中的 `Provide description before command` 指令
-- 无 `command: string` 参数的 persistent shell，以及本身不声明 description 且无残留说明的工具不受影响。
+代码中的敏感信息也可能出现在调用标题中。若只想隐藏 Shell 描述，停用 `ptc-description` 即可。
 
 ## 兼容性
 
@@ -22,7 +17,7 @@ Host 挂载的 Cordis bundle，适配 DSH 的一次性 `bash` / `pwsh`。
 
 ## 限制
 
-这是对工具声明的可逆适配，不包装执行或展示回调。卸载时不会覆盖其他插件后续替换的字段。
+以上实测记录针对 Shell。PTC 适配在基准版注册表上进行了自动化测试。卸载时不会覆盖其他插件后续替换的字段。
 
 旧 lean 版本已原地删除的 schema 无法由新插件凭空还原；停用新插件后需要使用不含旧适配的新 preset revision 验证恢复。
 

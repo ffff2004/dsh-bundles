@@ -9,7 +9,7 @@
 | Bundle | 简介 |
 | --- | --- |
 | [codex-live](<codex-live/README.md>) | 复用本机 Codex CLI 的登录状态和模型缓存，自动更新模型列表并补充能力模板。在「设置 → Codex 额度」查看用量窗口和重置券。 |
-| [shell-description](<dsh-shell-description/README.md>) | 在各 Agent 预设中隐藏一次性 bash、pwsh 工具的 description 参数及对应说明，保留执行兼容性。 |
+| [shell-description](<dsh-shell-description/README.md>) | 隐藏一次性 bash、pwsh 和 PTC run_code 的 description 参数，默认用完整代码作为 PTC 调用标题。 |
 | [github-link](<github-link/README.md>) | 从 Web 会话右上角打开当前工作区的 GitHub 仓库。有多个仓库时，从下拉菜单选择。 |
 | [lean-preset](<lean-preset/README.md>) | 提供四种轻量预设，精简工具以节省 token。Cordis 插件开发与程序化工具调用（PTC）可单独或同时启用。 |
 | [skill-name-mapping](<skill-name-mapping/README.md>) | 自动发现本地技能，将名称中的 ASCII 大写字母映射为小写，检查非法名称与命名冲突，保留原文件、资源目录和调用权限。 |

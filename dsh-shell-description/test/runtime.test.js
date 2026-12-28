@@ -10,6 +10,7 @@ const runtimeModules = process.env.DSH_RUNTIME_NODE_MODULES
 const installation = createRequire(runtimeModules === undefined
   ? import.meta.url
   : resolve(runtimeModules, '__runtime_test__.cjs'))
+const loadInstalled = name => import(pathToFileURL(installation.resolve(name)).href)
 let bashPath
 try {
   bashPath = installation.resolve('@deepseek-ai/dsh-tool-bash')
@@ -18,12 +19,14 @@ try {
 }
 const peers = createRequire(bashPath)
 const loadPeer = name => import(pathToFileURL(peers.resolve(name)).href)
-const [{ Context }, { ToolRuntime }, { SystemPrompt }, { AgentRegistry }, ToolBash] = await Promise.all([
+const [{ Context }, { ToolRuntime }, { SystemPrompt }, { AgentRegistry }, ToolBash, ToolPwsh, NativeRegistry] = await Promise.all([
   loadPeer('@deepseek-ai/cordis'),
   loadPeer('@deepseek-ai/dsh-tools'),
   loadPeer('@deepseek-ai/dsh-system-prompt'),
   loadPeer('@deepseek-ai/dsh-agent'),
   import(pathToFileURL(bashPath).href),
+  loadInstalled('@deepseek-ai/dsh-tool-pwsh'),
+  loadInstalled('@deepseek-ai/dsh-tool-registry-native'),
 ])
 const toolsPeers = createRequire(peers.resolve('@deepseek-ai/dsh-tools'))
 const { createScope, bindScopeParent } = await import(pathToFileURL(toolsPeers.resolve('@deepseek-ai/dsh-scope')).href)
@@ -45,10 +48,10 @@ async function fixture(t) {
   })
   ctx.provide('shellEnv', { collect: () => ({}) })
   ctx.provide('workingDirectory', { ensure: async () => '/mock-workspace' })
-ctx.provide('sessionProjections', { register: async () => ({}) })
+  ctx.provide('sessionProjections', { register: async () => ({}) })
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
-await ctx.plugin(await import('@deepseek-ai/dsh-tool-registry-native'))
+  await ctx.plugin(NativeRegistry)
   await ctx.plugin(AgentRegistry)
   const detachers = []
   t.after(async () => {
@@ -86,9 +89,9 @@ await ctx.plugin(await import('@deepseek-ai/dsh-tool-registry-native'))
       await fiber
       return fiber
     },
-    async call(agent, args) {
-      return ctx.tools.get('bash', agent).execute(args, {
-        name: 'bash', callId: `runtime-call-${++nextId}`, arguments: args,
+    async call(agent, args, name = 'bash') {
+      return ctx.tools.get(name, agent).execute(args, {
+        name, callId: `runtime-call-${++nextId}`, arguments: args,
         signal: new AbortController().signal, ...(agent ? { agent } : {}),
       })
     },
@@ -265,6 +268,27 @@ test('unload restores original objects and callbacks; supplied descriptions rema
   const otherBefore = snapshot(other)
   h.ctx.tools.register(other)
   restored(other, otherBefore)
+})
+
+test('scoped pwsh hides description, executes without it and preserves explicit labels', async t => {
+  const h = await fixture(t)
+  const agent = await h.agent()
+  await agent.ctx.plugin(ToolPwsh, { enableRunInBackground: false })
+  const tool = h.ctx.tools.getRegistration('pwsh', agent)
+  const before = snapshot(tool)
+  const adapter = await h.adapter()
+  hidden(h.ctx, agent, 'pwsh', {
+    properties: ['command', 'timeoutMs', 'workdir'],
+    description: /Execute a PowerShell command/,
+  })
+  const args = { command: 'Write-Output test' }
+  const result = await h.call(agent, args, 'pwsh')
+  assert.equal(result.exitCode, 0, JSON.stringify(result))
+  assert.deepEqual(h.executed.map(spec => spec.command), [args.command])
+  assert.equal(tool.presentCall(args).description, undefined)
+  assert.equal(tool.presentCall({ ...args, description: 'Explicit label' }).description, 'Explicit label')
+  await adapter.dispose()
+  restored(tool, before)
 })
 
 test('pwsh-shaped one-shot definitions preserve execution and presentation callbacks', async t => {

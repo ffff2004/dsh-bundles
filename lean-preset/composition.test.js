@@ -71,27 +71,39 @@ test('PTC variants only change prompt assembly and the tool registry', () => {
   }
 })
 
-test('lean-ptc renders only the persona and current registry sections in its own scope', async t => {
+test('lean presets isolate complete personas and only PTC variants render current SDK guidance', async t => {
   const ctx = new Context()
   t.after(() => ctx.fiber.dispose())
   ctx.provide('sessionProjections', { register: async () => ({}) })
   await ctx.plugin(SystemPrompt, {})
   ctx.systemPrompt.variable('model', () => 'Test')
   ctx.systemPrompt.section({ name: 'other', order: 10, text: 'Unrelated guidance' })
-  const scope = { agent: 'ptc' }
-  const agent = createScope(ctx, scope).ctx
-  const plugins = preset('lean-ptc').config.plugins
-  await agent.plugin(Persona, plugins.find(row => row.id === 'persona').config)
-  await agent.plugin(await import(ptcPromptName))
-  const render = async () => renderPrompt(await ctx.systemPrompt.assemble({ scope }))
+  const renders = new Map()
+  for (const { config: { id, plugins } } of declarations) {
+    const scope = { agent: id }
+    const agent = createScope(ctx, scope).ctx
+    await agent.plugin(Persona, plugins.find(row => row.id === 'persona').config)
+    const prompt = plugins.find(row => row.id === 'ptc-prompt')
+    if (prompt) await agent.plugin(await import(prompt.name))
+    renders.set(id, async () => renderPrompt(await ctx.systemPrompt.assemble({ scope })))
+  }
+  const persona = 'You are a helpful assistant powered by the Test model.'
   assert.match(renderPrompt(await ctx.systemPrompt.assemble()), /Unrelated guidance/)
-  await assert.rejects(render, /tools:ptc-only/)
+  for (const [id, render] of renders) {
+    if (id.endsWith('-ptc')) await assert.rejects(render, /tools:ptc-only/)
+    else assert.equal(await render(), persona, id)
+  }
   ctx.systemPrompt.section({ name: 'tools:ptc-only', order: 20, text: 'Use run_code.' })
   let sdk = '  '
   ctx.systemPrompt.section({ name: 'tools:sdk', order: 30, text: () => sdk, interpolate: false })
-  await assert.rejects(render, /tools:sdk/)
+  for (const [id, render] of renders) {
+    if (id.endsWith('-ptc')) await assert.rejects(render, /tools:sdk/)
+  }
   for (sdk of ['read({{literal}})', 'write()']) {
-    assert.equal(await render(), `You are a helpful assistant powered by the Test model.\n\nUse run_code.\n\n${sdk}`)
+    for (const [id, render] of renders) {
+      const expected = id.endsWith('-ptc') ? `${persona}\n\nUse run_code.\n\n${sdk}` : persona
+      assert.equal(await render(), expected, id)
+    }
   }
 })
 

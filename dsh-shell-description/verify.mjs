@@ -19,7 +19,8 @@ export default async function verify({ test, conversation }) {
   await test('PTC: run_code and SDK omit description instructions', async () => {
     const { tools, system } = await conversation({ preset: 'ptc' })
     checkTool(tools, 'run_code', 'code')
-    assert.match(system, /`run_code` takes one required argument: `code`/)
-    assert.doesNotMatch(system, /description: "Show current directory"|Provide `description` before `command`/)
+    assert.match(system, /tools[.]bash:/)
+    assert.doesNotMatch(system, /`run_code`.*`description`|`description`.*`command`/)
+    assert.doesNotMatch(system, /run_code[(][{].*description:/)
   })
 }

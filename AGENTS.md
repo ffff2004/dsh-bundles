@@ -19,7 +19,7 @@ pnpm check  # 与 CI test job 一致：只读 lint、根检查器与发布测试
 
 局部验证用 `pnpm lint`、`pnpm test:lint`、`pnpm test:release` 或 `pnpm -r test`（不含根测试）。只跑一个 bundle：`pnpm --filter @ffff2004-dsh-packages/shell-description test`。
 
-编写 bundle 根 `verify.mjs`、实测安装和交互或验证跨版本兼容性时，先读[真实宿主验证](<docs/bundle-verification.md>)。`pnpm verify:dsh` 独立于 `pnpm check`。
+常规测试负责主要行为回归，包根 `verify.mjs` 只做真实宿主冒烟验证。划分测试范围、编写实测场景或验证跨版本兼容性时，先读[真实宿主验证](<docs/bundle-verification.md>)。`pnpm verify:dsh` 独立于 `pnpm check`。
 
 修改现有 bundle 时，在新 git worktree 中进行，以免破坏正在运行的实例。仓库内的 worktree 放在 `.agents/worktrees/`，检查时在目标 worktree 根目录运行命令。
 

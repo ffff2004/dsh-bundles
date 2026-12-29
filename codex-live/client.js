@@ -1,5 +1,5 @@
 /**
- * Codex quota, browser half: a `settings.section` page for the account the
+ * Codex quota, browser half: a settings page and conversation control for the account the
  * `codex-live` provider runs on.
  *
  * The Host owns every conversation with the ChatGPT backend and the
@@ -8,7 +8,7 @@
  * `status` union directly: a missing credential, an expired token, an API-key
  * account, and an upstream failure are page states, not HTTP errors.
  *
- * The page is deliberately stateless across mounts: it reads once, never polls
+ * The settings page and control share reads. Neither polls
  * or refreshes on focus, and a reset-credit redemption is the only write it can
  * trigger. That write is confirmed through the platform `Modal` (focus trap and
  * Escape included), and its `redeemRequestId` is minted when the dialog opens so
@@ -66,6 +66,9 @@
     'windowFallback': '窗口',
     'hours': '{count} 小时',
     'days': '{count} 天',
+    'minutes': '{count} 分钟',
+    'resetIn': '{duration}后重置',
+    'resetDue': '已到重置时间',
     'remainingPercent': '剩余 {percent}%',
     'resetAt': '{time} 重置',
     'dateTime': '{month} 月 {day} 日 {time}',
@@ -115,6 +118,9 @@
     'windowFallback': 'Window',
     'hours': '{count} h',
     'days': '{count} d',
+    'minutes': '{count} min',
+    'resetIn': 'resets in {duration}',
+    'resetDue': 'Reset due',
     'remainingPercent': '{percent}% left',
     'resetAt': 'resets at {time}',
     'dateTime': '{month} {day}, {time}',
@@ -585,12 +591,145 @@
     return warn ? `${className} dsh-codex-quota-warn` : className
   }
 
+  const BAR_STYLE = `
+    .dsh-codex-bar { display:inline-flex; align-items:center; gap:3px; white-space:nowrap;
+      font-size:12px; color:var(--dsw-alias-label-tertiary); font-variant-numeric:tabular-nums }
+    .dsh-codex-bar button { display:inline-block; border:none; background:none;
+      padding:3px; font:inherit; color:inherit; cursor:pointer; white-space:pre }
+    .dsh-codex-bar svg { display:block }
+    .dsh-codex-bar button:hover { color:var(--dsw-alias-label-primary) }
+    .dsh-codex-bar .dsh-codex-quota-warn { color:var(--dsw-alias-state-warn-primary) }
+    @media (prefers-reduced-motion:no-preference) {
+      .dsh-codex-bar button:disabled svg { animation:dsh-codex-spin 1s linear infinite }
+    }
+    @keyframes dsh-codex-spin { to { transform:rotate(360deg) } }
+  `
+
+  function compact(unit, args) {
+    return args ? `${args.count}${unit === 'hours' ? 'h' : 'd'}` : '?'
+  }
+
+  function countdown(at, t) {
+    const minutes = Math.max(0, Math.ceil((at - Date.now()) / 60000))
+    const hours = Math.floor(minutes / 60)
+    const parts = hours >= 24
+      ? [['days', Math.floor(hours / 24)], ['hours', hours % 24]]
+      : [['hours', hours], ['minutes', minutes % 60]]
+    const duration = parts.filter(([, n]) => n).map(([unit, count]) => t(unit, { count })).join(' ')
+    return duration ? t('resetIn', { duration }) : t('resetDue')
+  }
+
   window.__ModuleLoader__.load({
     id: '@ffff2004-dsh-packages/codex-live',
     factory(require) {
       const React = require('react')
       const { Modal, Button } = require('@deepseek-ai/dsh-client-ui-primitives')
       const h = React.createElement
+
+      // One snapshot per plugin activation. Closing settings must not cancel a bar refresh.
+      function quotaStore() {
+        const listeners = new Set()
+        let state = { busy: true, now: Date.now() }
+        let pending
+        function publish(next) {
+          state = next
+          for (const notify of listeners) notify()
+        }
+        async function read(refresh = false) {
+          pending?.abort()
+          const controller = new AbortController()
+          pending = controller
+          publish({ ...state, busy: true })
+          try {
+            const response = await fetch(`${QUOTA_URL}${refresh ? '?refresh=1' : ''}`, {
+              cache: 'no-store', signal: controller.signal, headers: { accept: 'application/json' },
+            })
+            const view = response.ok ? await response.json() : undefined
+            if (pending !== controller) return
+            if (typeof view?.status !== 'string') {
+              publish({ busy: false, requestFailed: true, denied: [401, 403].includes(response.status) })
+            } else {
+              publish({ busy: false, view, now: Date.now() })
+            }
+          } catch {
+            if (pending === controller) publish({ busy: false, requestFailed: true })
+          } finally {
+            if (pending === controller) pending = undefined
+          }
+        }
+        return {
+          subscribe(listener) {
+            listeners.add(listener)
+            return () => {
+              listeners.delete(listener)
+              if (!listeners.size) {
+                pending?.abort()
+                pending = undefined
+                state = { busy: true, now: Date.now() }
+              }
+            }
+          },
+          snapshot: () => state,
+          load: () => { if (!pending) void read() },
+          refresh: () => { void read(true) },
+          afterRedemption: () => { void read() },
+        }
+      }
+
+      function useQuota(store) {
+        const state = React.useSyncExternalStore(store.subscribe, store.snapshot)
+        React.useEffect(store.load, [store])
+        return state
+      }
+
+      function QuotaControl({ directory, getRoute, ...props }) {
+        const provider = React.useSyncExternalStore(
+          React.useCallback(listener => directory.subscribe(listener), [directory]),
+          () => directory.getSnapshot().current?.provider,
+        )
+        const [route, setRoute] = React.useState()
+        React.useEffect(() => {
+          if (!provider || route) return
+          let active = true
+          void getRoute().then(value => { if (active) setRoute(value) })
+          return () => { active = false }
+        }, [provider, route, getRoute])
+        return route && route === provider ? h(QuotaBar, props) : null
+      }
+
+      function QuotaBar({ store, source, t, open }) {
+        const { view, busy, denied, requestFailed } = useQuota(store)
+        React.useEffect(() => source?.subscribe(() => {
+          const { change } = source.getSnapshot()
+          if (change.kind === 'append' && change.entries.some(({ event }) =>
+            event.type === 'turn/end' && event.data.reason.kind === 'completed')) store.load()
+        }), [source, store])
+        if (denied) return null
+        const windows = view?.status === 'ok' ? view.windows : []
+        const message = { 'no-credential': 'noCredential', 'token-expired': 'tokenExpired',
+          'no-plan': 'noPlan', 'upstream-error': 'upstreamError' }[view?.status]
+        const tooltip = () => windows.length ? windows.map(win => {
+          const label = windowLabel(win.limitSeconds, compact)
+          const remaining = t('remainingPercent', { percent: remainingPercentOf(win) })
+          const reset = win.resetsAt == null ? '' : ` · ${countdown(win.resetsAt, t)}`
+          return `${label} ${remaining}${reset}`
+        }).join('\n') : t(message ?? (requestFailed ? 'requestFailed' : busy ? 'loading' : 'nav'))
+        return h('span', { className: 'dsh-codex-bar' },
+          h('style', null, BAR_STYLE),
+          h('button', { type: 'button', disabled: busy, onClick: store.refresh,
+            'aria-label': t('refresh'), title: t('refresh'), 'aria-busy': busy },
+            h('svg', { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none',
+              stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', 'aria-hidden': true },
+              h('path', { d: 'M20 10a8 8 0 1 0-1 6M20 4v6h-6' }))),
+          h(open ? 'button' : 'span', { ...(open && { type: 'button', onClick: open }), title: tooltip(),
+            onMouseEnter: e => { e.currentTarget.title = tooltip() } },
+            windows.length ? windows.map((win, i) => {
+              const percent = remainingPercentOf(win)
+              return h(React.Fragment, { key: i }, i ? ', ' : '', windowLabel(win.limitSeconds, compact), ' ',
+                h('span', { className: withWarn('', percent <= LOW_REMAINING_PERCENT) }, `${percent}%`))
+            }) : busy ? '…' : '--'),
+        )
+      }
 
       /**
        * The Codex quota page.
@@ -601,65 +740,12 @@
       function CodexQuotaPage(props) {
         const { t, getLocale } = props
         const locale = typeof getLocale === 'function' ? getLocale() : undefined
-        const [view, setView] = React.useState(undefined)
-        const [busy, setBusy] = React.useState(true)
-        const [requestFailed, setRequestFailed] = React.useState(false)
+        const { view, busy, requestFailed, now } = useQuota(props.store)
+        const { refresh } = props.store
         const [expanded, setExpanded] = React.useState(false)
         const [confirm, setConfirm] = React.useState(undefined)
         const [result, setResult] = React.useState(undefined)
-        const [now, setNow] = React.useState(() => Date.now())
-        const sequence = React.useRef(0)
-        const controller = React.useRef(undefined)
         const groupId = React.useId()
-
-        /**
-         * Read one snapshot. The Host answers every domain outcome with 200, so
-         * only a transport failure or a non-2xx reaches the catch; a later request
-         * (or unmount) supersedes an earlier one by sequence number, which also
-         * keeps a slow refresh from overwriting a newer one.
-         * @param refresh - whether to append `?refresh=1`, bypassing both Host caches.
-         */
-        const readQuota = async (refresh) => {
-          const id = sequence.current + 1
-          sequence.current = id
-          controller.current?.abort()
-          const next = new AbortController()
-          controller.current = next
-          setBusy(true)
-          setRequestFailed(false)
-          try {
-            const response = await fetch(`${QUOTA_URL}${refresh ? '?refresh=1' : ''}`, {
-              signal: next.signal,
-              cache: 'no-store',
-              headers: { accept: 'application/json' },
-            })
-            if (!response.ok) throw new Error(`codex-live: quota HTTP ${response.status}`)
-            const body = await response.json()
-            if (body === null || typeof body !== 'object' || typeof body.status !== 'string') {
-              throw new Error('codex-live: quota response carried no status')
-            }
-            if (sequence.current !== id) return
-            setView(body)
-            setNow(Date.now())
-            setBusy(false)
-          } catch (error) {
-            if (sequence.current !== id || error?.name === 'AbortError') return
-            setRequestFailed(true)
-            setBusy(false)
-          }
-        }
-
-        React.useEffect(() => {
-          void readQuota(false)
-          return () => {
-            sequence.current += 1
-            controller.current?.abort()
-          }
-          // Mount-only by design: no polling and no focus refresh.
-        }, [])
-
-        /** A user-initiated read; every retry path means "ask the Host again". */
-        const refresh = () => { void readQuota(true) }
 
         /** Open the confirmation with a fresh idempotency key; retries inside the dialog reuse it. */
         const openConfirm = (credit) => {
@@ -698,7 +784,7 @@
             // Keep the raw outcome so the line follows the active locale if it changes.
             setResult({ outcome: body?.outcome, windowsReset: body?.windowsReset })
             setConfirm(undefined)
-            void readQuota(false)
+            props.store.afterRedemption()
           } catch {
             setConfirm(previous => previous === undefined
               ? undefined
@@ -988,6 +1074,29 @@
         apply(ctx) {
           const t = ctx.locale.bind(NS)
           ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'codex-live: quota dictionaries')
+          const store = quotaStore()
+          ctx.inject(['sessions', 'modelDirectories'], scope => {
+            // Route discovery must not read credentials or query usage for other providers.
+            let lookup
+            function getRoute() {
+              lookup ??= fetch(`${QUOTA_URL}?routeOnly=1`, { cache: 'no-store' })
+                .then(response => response.ok ? response.json() : undefined)
+                .then(body => {
+                  if (!body?.route) lookup = undefined
+                  return body?.route
+                }).catch(() => { lookup = undefined })
+              return lookup
+            }
+            scope.slots.inject('conversation.input.right', () => scope.slots.register({
+              name: 'conversation.input.right', id: 'codex-quota', order: 10, locale: NS,
+              inject: sessionId => ({
+                directory: scope.modelDirectories.directoryFor(sessionId).store,
+                source: scope.sessions.binding(sessionId)?.eventSource,
+                open: scope.get('settingsNavigation') ? () => scope.get('settingsNavigation')?.open({ section: 'codex-quota' }) : undefined,
+                store, getRoute, t,
+              }),
+            }, QuotaControl))
+          })
           ctx.slots.inject('settings.section', () => ctx.slots.register({
             name: 'settings.section',
             id: 'codex-quota',
@@ -996,7 +1105,7 @@
             locale: NS,
             // The section label and the page copy follow the slot's locale seat;
             // this reader only lets date formatting pick month names.
-            inject: () => ({ getLocale: () => ctx.locale.getSnapshot().active }),
+            inject: () => ({ store, getLocale: () => ctx.locale.getSnapshot().active }),
           }, CodexQuotaPage))
         },
         // Extra test surface only: Cordis ignores unknown factory fields.

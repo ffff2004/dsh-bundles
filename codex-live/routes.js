@@ -17,10 +17,11 @@
  * Build both handlers over one quota service.
  * @param {{ snapshot: (options?: { refresh?: boolean }) => Promise<object>, consume: (input: { redeemRequestId: string, creditId: string }) => Promise<object> }} quota
  *   the service created by `createQuotaService`.
+ * @param {string} route - configured model provider id.
  * @returns {{ read: (request: Request) => Promise<Response>, consume: (request: Request) => Promise<Response> }}
  *   the handlers `index.js` registers.
  */
-export function quotaRoutes(quota) {
+export function quotaRoutes(quota, route) {
   return {
     /**
      * Answer one snapshot read. Every domain outcome (including "not logged in"
@@ -30,7 +31,9 @@ export function quotaRoutes(quota) {
      * @returns the JSON snapshot.
      */
     read: async (request) => {
-      const refresh = new URL(request.url).searchParams.get('refresh') === '1'
+      const { searchParams } = new URL(request.url)
+      if (searchParams.get('routeOnly') === '1') return jsonResponse(200, { route })
+      const refresh = searchParams.get('refresh') === '1'
       return jsonResponse(200, await quota.snapshot({ refresh }))
     },
 

@@ -26,7 +26,7 @@ function harness({ snapshot, consume } = {}) {
       if (consume !== undefined) return consume(input)
       return { outcome: 'reset', windowsReset: 1 }
     },
-  })
+  }, 'custom-codex')
   return { routes, calls }
 }
 
@@ -88,4 +88,12 @@ test('consume maps an invalid service rejection to 400 and an upstream one to 50
   }))
   assert.equal(upstreamResponse.status, 502)
   assert.deepEqual(await upstreamResponse.json(), { error: 'upstream-error', detail: 'refused' })
+})
+
+test('routeOnly returns the configured provider without reading quota, even on refresh', async () => {
+  const { routes, calls } = harness()
+  const response = await routes.read(new Request(`${BASE}?routeOnly=1&refresh=1`))
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { route: 'custom-codex' })
+  assert.deepEqual(calls, [])
 })

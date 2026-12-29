@@ -443,7 +443,7 @@ export function apply(ctx, config) {
    * route ownership, so both disappear when the connection does.
    */
   ctx.inject(['connection'], (scoped) => {
-    const routes = quotaRoutes(quota)
+    const routes = quotaRoutes(quota, route)
     scoped.connection.fetch.register({
       path: QUOTA_PATH,
       methods: ['GET'],

@@ -29,8 +29,7 @@ async function boot() {
   child = spawn(bin, ['web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], { cwd: workspace, env })
   child.stdout.on('data', record)
   child.stderr.on('data', record)
-  const ready = await Promise.allSettled([waitForHost(), launchBrowser()])
-  for (const task of ready) if (task.status === 'rejected') throw task.reason
+  await waitForHost()
 }
 
 async function waitForHost() {
@@ -51,7 +50,8 @@ async function waitForHost() {
   result.assembled = true
 }
 
-async function launchBrowser() {
+async function getBrowser() {
+  if (browser) return browser
   const { chromium } = await import('playwright')
   browser = await chromium.launch({ executablePath, headless: true })
   browser.on('context', context => {
@@ -59,6 +59,7 @@ async function launchBrowser() {
     context.on('console', message => { consoleLog = (consoleLog + message.text() + '\n').slice(-16384) })
     context.on('weberror', error => { consoleLog += error.error().stack + '\n' })
   })
+  return browser
 }
 
 async function measure(stage, operation) {
@@ -70,7 +71,10 @@ try {
   await measure('boot', boot)
   const report = await measure('scenarios', async () => {
     const { default: verify } = await import(scenario)
-    return scenarios(verify, { workspace, browser, port, url, conversation: model.conversation })
+    return scenarios(verify, {
+      workspace, port, url, conversation: model.conversation,
+      webConversation: options => model.webConversation(browser, options),
+    }, executablePath ? getBrowser : undefined)
   })
   Object.assign(result, report)
   if (report.status === 'passed' && (child.exitCode !== null || child.signalCode)) {
@@ -92,6 +96,7 @@ try {
     }
     await model?.close()
   } catch (error) { result.cleanupError = error.message }
+  result.browserStarted = Boolean(browser)
   timings.cleanup = Math.round(performance.now() - start)
   writeFileSync('evidence.json', JSON.stringify({ result, log, consoleLog }))
 }

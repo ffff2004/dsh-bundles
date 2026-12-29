@@ -11,13 +11,13 @@ function checkTool(tools, name, argument) {
   assert.doesNotMatch(tool.description, /`description`/)
 }
 
-export default async function verify({ test, browser, conversation }) {
+export default async function verify({ test, conversation }) {
   await test('Standard: one-shot shell requires command without description', async () => {
-    const { tools } = await conversation(browser)
+    const { tools } = await conversation()
     checkTool(tools, process.platform === 'win32' ? 'pwsh' : 'bash', 'command')
   })
   await test('PTC: run_code and SDK omit description instructions', async () => {
-    const { tools, system } = await conversation(browser, { preset: 'PTC mode' })
+    const { tools, system } = await conversation({ preset: 'ptc' })
     checkTool(tools, 'run_code', 'code')
     assert.match(system, /`run_code` takes one required argument: `code`/)
     assert.doesNotMatch(system, /description: "Show current directory"|Provide `description` before `command`/)

@@ -49,9 +49,55 @@ export async function startModel({ workspace, env, getUrl }) {
   env.DEEPSEEK_BASE_URL = `http://127.0.0.1:${server.address().port}`
   env.DEEPSEEK_API_KEY = 'verify-local-only'
 
+  // Exchange the isolated Web launch URL once. Keep its cookie inside this worker.
+  let cookie
+  async function conversation({ preset, beforePrompt } = {}) {
+    const url = new URL(getUrl())
+    const signal = AbortSignal.timeout(15000)
+    if (!cookie) {
+      const login = await fetch(url, { redirect: 'manual', signal })
+      cookie = login.headers.get('set-cookie')?.split(';')[0]
+      if (!cookie) throw Error(`Web login failed: HTTP ${login.status}`)
+    }
+    async function call(method, request) {
+      const rpcId = randomUUID()
+      const response = await fetch(`${url.origin}/api/${method}`, {
+        method: 'POST', redirect: 'error', signal, headers: { cookie, origin: url.origin, 'content-type': 'application/json' },
+        body: JSON.stringify({ type: 'client-request', rpcId, method, payload: { args: { request } } }),
+      })
+      if (!response.ok) throw Error(`${method}: HTTP ${response.status}`)
+      const data = await response.json()
+      if (data.rpcId !== rpcId || !data.result?.ok) throw Error(`${method}: ${data.result?.error?.code ?? 'invalid RPC response'}`)
+      return data.result.value
+    }
+
+    const session = await call('session/create', { cwd: workspace, agentPreset: preset })
+    if (!session.sessionId || (preset && session.agentPreset !== preset)) throw Error('Session or preset not confirmed')
+    const { sessionId } = session
+    await beforePrompt?.({ listSkills: async () => (await call('skills/list', { sessionId })).skills })
+    return capture(async (prompt, turn) => {
+      const { accepted } = await call('session/prompt', { requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: prompt }] })
+      if (!accepted) throw Error('Prompt not accepted')
+      const { reason, output } = await call('session/wait', { sessionId, timeoutMs: 12000 })
+      const replied = output.records.some(({ event }) => JSON.stringify(event.data).includes(JSON.stringify(turn.reply)))
+      if (reason !== 'idle' || !replied) throw Error('Missing reply: ' + reason)
+    })
+  }
+
+  async function capture(send) {
+    const prompt = `verify-${randomUUID()}`
+    const turn = { reply: `done-${randomUUID()}` }
+    turns.set(prompt, turn)
+    try {
+      await send(prompt, turn)
+      if (!turn.request) throw Error('No matching model request')
+      return turn.request
+    } finally { turns.delete(prompt) }
+  }
+
   // Keep one web client per isolated host. The runner closes it after collecting diagnostics.
   let page
-  async function conversation(browser, { preset = 'Standard mode', beforeSend, afterReply } = {}) {
+  async function webConversation(browser, { beforeSend, afterReply } = {}) {
     if (!page) {
       page = await browser.newPage({ locale: 'en-US', viewport: { width: 1680, height: 1000 } })
       page.setDefaultTimeout(15000)
@@ -63,22 +109,13 @@ export async function startModel({ workspace, env, getUrl }) {
     // Wait for session creation to replace the picker and focus the new composer.
     const input = page.locator('[data-composer-input][contenteditable="true"]')
     await input.and(page.locator(':focus')).waitFor()
-    const picker = page.getByTitle('Choose the agent preset for your new task')
-    if ((await picker.innerText()).trim() !== preset) {
-      await picker.click()
-      await page.getByRole('menuitem').getByText(preset, { exact: true }).click()
-      await picker.filter({ hasText: preset }).waitFor()
-    }
     await beforeSend?.({ page, input })
-    const prompt = `verify-${randomUUID()}`
-    const turn = { reply: `done-${randomUUID()}` }
-    turns.set(prompt, turn)
-    await input.fill(prompt)
-    await input.press('Enter')
-    await page.getByText(turn.reply, { exact: true }).first().waitFor()
-    turns.delete(prompt)
-    await afterReply?.({ page, input })
-    return turn.request
+    return capture(async (prompt, turn) => {
+      await input.fill(prompt)
+      await input.press('Enter')
+      await page.getByText(turn.reply, { exact: true }).first().waitFor()
+      await afterReply?.({ page, input })
+    })
   }
 
   async function close() {
@@ -87,5 +124,5 @@ export async function startModel({ workspace, env, getUrl }) {
     server.closeAllConnections()
     await closed
   }
-  return { conversation, close }
+  return { conversation, webConversation, close }
 }

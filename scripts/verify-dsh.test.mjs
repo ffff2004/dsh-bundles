@@ -18,6 +18,25 @@ test('a passing report requires a nonempty, completed set of scenarios', async (
   assert.deepEqual(report.tests.map(t => t.name), ['workspace', 'interaction'])
 })
 
+test('browser checks are opt-in per scenario, omitted checks never count as passes', async () => {
+  const ui = async ({ browserTest }) => browserTest('UI', browser => assert.equal(browser, 'fixture'))
+  const only = await scenarios(ui)
+  assert.equal(only.status, 'unverified')
+  assert.deepEqual(only.omitted, ['UI'])
+  const mixed = await scenarios(async context => {
+    await context.test('host', () => {})
+    await ui(context)
+  })
+  assert.equal(mixed.status, 'passed')
+  assert.deepEqual(mixed.tests.map(test => test.name), ['host'])
+  assert.deepEqual(mixed.omitted, ['UI'])
+  const full = await scenarios(ui, {}, async () => 'fixture')
+  assert.equal(full.status, 'passed')
+  assert.deepEqual(full.omitted, [])
+  const blocked = await scenarios(ui, {}, async () => { throw Error('no browser') })
+  assert.equal(blocked.status, 'unverified')
+})
+
 test('setup interruptions do not imply incompatibility; failed assertions stop the combination', async () => {
   const blocked = await scenarios(async ({ test }) => {
     await test('setup', () => {})

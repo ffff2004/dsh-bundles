@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 
-export default async function verify({ test, browser, workspace, conversation }) {
-  await test('No GitHub entry appears without a remote', async () => {
+export default async function verify({ browserTest, workspace, webConversation }) {
+  await browserTest('No GitHub entry appears without a remote', async () => {
     const isLinks = response => new URL(response.url()).pathname === '/api/github-link'
     let received
     function capture(response) {
       if (isLinks(response)) received = response
     }
-    await conversation(browser, {
+    await webConversation({
       // The session header can finish loading before the model replies.
       beforeSend({ page }) { page.on('response', capture) },
       async afterReply({ page }) {
@@ -22,9 +22,9 @@ export default async function verify({ test, browser, workspace, conversation })
     })
   })
 
-  await test('An SSH remote becomes a GitHub link in a new tab', async () => {
+  await browserTest('An SSH remote becomes a GitHub link in a new tab', async () => {
     execFileSync('git', ['remote', 'add', 'origin', 'git@github.com:verify-dsh/example.git'], { cwd: workspace })
-    await conversation(browser, {
+    await webConversation({
       async afterReply({ page }) {
         const link = page.getByRole('link', { name: 'GitHub repository: verify-dsh/example' })
         await link.waitFor()

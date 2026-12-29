@@ -3,7 +3,7 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { plan } from './verify/plan.mjs'
 import { cache, cancel, checkSignal, install, prepareBrowser, run, snapshot, temporary } from './verify/prepare.mjs'
 
-const help = 'pnpm verify:dsh [--bundle <name>]... [--target | --tag dsh-v<version> ...] [--include-min] [--jobs <n>] [--plan] [--json]'
+const help = 'pnpm verify:dsh [--bundle <name>]... [--target | --tag dsh-v<version> ...] [--include-min] [--jobs <n>] [--no-browser] [--plan] [--json]'
 const scrub = text => text.replace(/(token=|Bearer |api[_-]key[=: ]+)[:\w.-]+/giu, '$1[redacted]')
 const readOnly = path => ['--ro-bind', path, path]
 
@@ -17,7 +17,7 @@ async function isolated(row, source, browser, work, { host, env }) {
     ...['/usr', '/bin', '/lib', '/lib64', '/etc'].filter(existsSync).flatMap(readOnly),
     '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/dev/shm', '--tmpfs', '/tmp',
     '--bind', work, work, '--chdir', work, ...readOnly(host.dir),
-    ...(browser.startsWith('/usr/') ? [] : readOnly(dirname(browser))),
+    ...(!browser || browser.startsWith('/usr/') ? [] : readOnly(dirname(browser))),
     ...(process.execPath.startsWith('/usr/') ? [] : readOnly(process.execPath)),
     '--ro-bind', resolve('node_modules'), '/runner/node_modules',
     '--ro-bind', resolve('scripts/verify'), '/runner/verify',
@@ -75,6 +75,7 @@ async function execute(row, { source, browser, hosts }) {
 function print(row) {
   console.log(`${row.status ?? 'plan'}  ${row.name}  ${row.version}`)
   for (const test of row.tests ?? []) console.log(`  ${test.status}  ${test.name} (${test.ms} ms)`)
+  for (const name of row.omitted ?? []) console.log('  omitted (--no-browser)  ' + name)
   if (row.warning) console.log('  Warning:', row.warning)
   if (row.error) console.log(row.error)
   if (row.artifacts) console.log('  Diagnostics:', row.artifacts)
@@ -92,7 +93,7 @@ async function main() {
   const results = new Array(options.rows.length)
   try {
     const source = snapshot(root.dir, options.rows)
-    const browser = await prepareBrowser()
+    const browser = options.noBrowser ? '' : await prepareBrowser()
     if (!options.json) console.log('Git snapshot:', source.commit)
     const shared = { source, browser, hosts: new Map() }
     let next = 0

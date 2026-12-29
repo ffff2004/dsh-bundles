@@ -9,6 +9,7 @@
 ```bash
 pnpm verify:dsh --plan --json
 pnpm verify:dsh --jobs 1  # 串行排查
+pnpm verify:dsh --no-browser --bundle lean-preset --bundle shell-description --bundle skill-name-mapping
 # 管道读取 JSON 时，避免 pnpm 在非零退出时向 stdout 追加生命周期错误
 pnpm --reporter=silent run verify:dsh --include-min --json
 pnpm verify:dsh --bundle github-link --include-min
@@ -18,12 +19,13 @@ pnpm verify:dsh --target --include-min
 
 - 默认验证全部 `active` 包，各用自己 `maintenance.yaml` 中的 `dsh.reference.tag`。重复 `--bundle` 可选多个包，同 `check:dsh` 支持短包名、完整包名或源码目录；显式选择弃用包会报错。
 - `--target` 用根 `dsh.yaml` 的基线替代各包基准。也可改用一个或多个 `--tag dsh-v<精确版本>`，每个包都跑每个指定版本。两种方式互斥。
+- `--no-browser` 不准备或启动 Chromium，只验证非浏览器场景。报告中的 `omitted` 列出排除的场景；`passed` 只代表本次范围，不包括被排除的 UI 行为。仅有浏览器场景的包（如 `github-link`、`codex-live`）返回 `unverified`，命令非零退出。完整回归不加此参数。
 - `--jobs <正整数>` 限制同时运行的组合数，默认取可用 CPU 并行度与 5 的较小值。组合内场景仍串行执行。
 - `--include-min` 在上述选择上为每个包追加自身 `engines.dsh` 下限，按包去重。下限由 SemVer 范围计算，不保证该版本已发布。
 
 ## 运行环境与隔离
 
-实跑需要 Linux、允许创建用户命名空间的 `bwrap`（Bubblewrap）和 Git。Playwright 优先使用 `/usr/bin/chromium`，缺失时自动安装 Chromium。准备阶段可能联网下载宿主、依赖和浏览器；只运行可信的工作树与依赖。
+实跑需要 Linux、允许创建用户命名空间的 `bwrap`（Bubblewrap）和 Git。默认提前准备浏览器，但仅在组合首次执行浏览器场景时启动（JSON 的 `browserStarted`）。Playwright 优先使用 `/usr/bin/chromium`，缺失时自动安装 Chromium。准备阶段可能联网下载宿主、依赖和浏览器；只运行可信的工作树与依赖。
 
 验证器将当前工作树中所选包的普通文件制作成临时 Git 快照，包括未提交的修改和未被忽略的未跟踪文件。用 `git+file` 从快照的包子目录安装，不链接开发目录，也不切回历史包。安装时用 `--ignore-scripts` 禁用依赖的生命周期脚本。验证的是 Git 子目录安装，不覆盖市场索引、远程拉取或 npm tarball。
 
@@ -38,17 +40,18 @@ pnpm verify:dsh --target --include-min
 ```js
 import assert from 'node:assert/strict'
 
-export default async function verify({ test, browser, conversation }) {
+export default async function verify({ test, conversation }) {
   await test('轻量 PTC 模式只向模型暴露 run_code', async () => {
-    const { tools } = await conversation(browser, { preset: '轻量 PTC 模式' })
+    const { tools } = await conversation({ preset: 'lean-ptc' })
     assert.deepEqual(tools.map(tool => tool.name), ['run_code'])
   })
 }
 ```
 
 - `test(name, async () => {})` 定义具名场景。等待异步操作完成，断言失败时抛错。只启动宿主、打开页面或打印观察值都不能证明功能生效。
-- `browser` 是 Playwright `Browser`。直接操作页面时从函数参数中另取 `url`，用 `page.goto(url)` 进入隔离宿主。`url` 含临时认证令牌，禁止写入日志、断言信息或报告。`port` 为宿主端口。浏览器由验证器管理。失败时保留页面以便自动截图。
-- `conversation(browser, options?)` 通过浏览器创建会话，与本地模拟模型交互一轮，返回模型收到的请求体，可检查 `system`、`messages` 和 `tools`。同一组合内复用一个页面，每次新建会话。可按显示名指定 `preset`，或用 `beforeSend`、`afterReply` 异步回调在发送前、回复后操作 `{ page, input }`。
+- `conversation(options?)` 用真实 Web 宿主的 Gateway 创建新会话、发送消息并等待回合结束，确认模拟回复后返回模型收到的请求体。`preset` 使用预设 ID 而非显示名；`beforePrompt({ listSkills })` 可在发送前查询当前会话的可调用技能。此路径不验证菜单、补全或消息渲染。
+- `browserTest(name, async browser => {})` 用于必须观察 UI 的行为。回调收到 Playwright `Browser`，可从验证入口另取 `url`，用 `page.goto(url)` 进入隔离宿主。`url` 含临时认证令牌，禁止写入日志、断言信息或报告。浏览器由验证器管理。失败时保留页面以便自动截图。
+- `webConversation(options?)` 仅在 `browserTest` 内使用。通过页面与模拟模型交互，复用页面并新建会话；`beforeSend`、`afterReply` 回调可操作 `{ page, input }`。例如 `skill-name-mapping` 分别用 `conversation` 验证两个技能目录、用 `webConversation` 验证真实补全。
 - `workspace` 是临时 Git 工作区的绝对路径。只在临时环境构造输入，例如为仓库配置合成 remote，断言会话页链接指向预期地址，无需访问外站。
 
 ## 判读结果

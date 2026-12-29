@@ -22,6 +22,7 @@ function selectBundles(selectors) {
 
 export function plan(args) {
   const { values } = parseArgs({ args, options: {
+    'no-browser': { type: 'boolean' },
     jobs: { type: 'string' },
     bundle: { type: 'string', multiple: true },
     tag: { type: 'string', multiple: true },
@@ -62,5 +63,5 @@ export function plan(args) {
     }
     for (const version of versions) rows.push({ dir, name, version })
   }
-  return { rows, jobs: Number(jobs), json, plan, help }
+  return { rows, noBrowser: values['no-browser'] ?? false, jobs: Number(jobs), json, plan, help }
 }

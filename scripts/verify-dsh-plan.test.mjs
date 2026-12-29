@@ -49,7 +49,7 @@ test('defaults to active bundles at their own references; --target uses the repo
       { dir: resolve('a'), name: '@scope/one', version: '1.1.0' },
       { dir: resolve('b'), name: '@scope/two', version: '1.0.0-rc.1' },
     ],
-    json: false, plan: false, help: false,
+    noBrowser: false, json: false, plan: false, help: false,
   })
   assert.deepEqual(plan(['--target']).rows.map(row => row.version), ['2.0.0', '2.0.0'])
 })

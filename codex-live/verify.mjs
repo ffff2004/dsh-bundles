@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
-export default async function verify({ test, browser, url }) {
-  await test('Codex quota shows the missing credential and retries a fresh read', async () => {
+export default async function verify({ browserTest, url }) {
+  await browserTest('Codex quota shows the missing credential and retries a fresh read', async browser => {
     const page = await browser.newPage({ locale: 'en-US' })
     const { origin } = new URL(url)
     // First-run onboarding can close Settings when the session list arrives.

@@ -42,7 +42,9 @@ function fixture(t) {
 
 test('defaults to active bundles at their own references; --target uses the repository baseline', t => {
   fixture(t)
-  assert.deepEqual(plan([]), {
+  const { jobs, ...defaults } = plan([])
+  assert.ok(jobs >= 1 && jobs <= 5)
+  assert.deepEqual(defaults, {
     rows: [
       { dir: resolve('a'), name: '@scope/one', version: '1.1.0' },
       { dir: resolve('b'), name: '@scope/two', version: '1.0.0-rc.1' },
@@ -50,6 +52,20 @@ test('defaults to active bundles at their own references; --target uses the repo
     json: false, plan: false, help: false,
   })
   assert.deepEqual(plan(['--target']).rows.map(row => row.version), ['2.0.0', '2.0.0'])
+})
+
+test('jobs limits concurrency without changing the matrix or its order', t => {
+  fixture(t)
+  const args = ['--plan', '--include-min']
+  const defaults = plan(args)
+  for (const jobs of ['1', '8']) {
+    const options = plan([...args, '--jobs', jobs])
+    assert.equal(options.jobs, Number(jobs))
+    assert.deepEqual(options.rows, defaults.rows)
+  }
+  for (const jobs of ['0', '1.5', 'NaN', '9007199254740992']) {
+    assert.throws(() => plan(['--jobs', jobs]), /--jobs/u)
+  }
 })
 
 test('expands repeated bundles and tags, deduplicating aliases and minimum versions', t => {

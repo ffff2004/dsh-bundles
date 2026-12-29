@@ -3,7 +3,6 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSy
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { chromium } from 'playwright'
 
 export const cache = resolve(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'dsh-bundles/verify')
 const pnpm = process.env.npm_execpath || '/usr/bin/pnpm'
@@ -44,11 +43,15 @@ export function snapshot(root, rows) {
   return { src, commit: git(src, 'rev-parse', 'HEAD').trim() }
 }
 
-// All commands run serially. Terminate the whole command group on cancellation.
-let active, interrupted
+const active = new Set()
+let interrupted
+export function cancel(error) {
+  if (interrupted) return
+  interrupted = error
+  for (const stop of active) stop(interrupted)
+}
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => {
-  interrupted = Error('Interrupted: ' + signal)
-  active?.(interrupted)
+  cancel(Error('Interrupted: ' + signal))
 })
 export function checkSignal() { if (interrupted) throw interrupted }
 export function run(file, args, cwd, env, timeout = 120000) {
@@ -63,11 +66,11 @@ export function run(file, args, cwd, env, timeout = 120000) {
       failure = error
       if (child.pid) { try { process.kill(-child.pid, 'SIGKILL') } catch (e) { if (e.code !== 'ESRCH') failure = e } }
     }
-    active = stop
+    active.add(stop)
     const timer = setTimeout(() => stop(Error('Timed out: ' + file)), timeout)
     child.on('close', (code, signal) => {
       clearTimeout(timer)
-      active = undefined
+      active.delete(stop)
       if (failure || code !== 0) reject(Error([failure?.message ?? `${file} exited ${signal || code}`, err, out].join('\n').trim()))
       else resolve(out.trim())
     })
@@ -78,6 +81,7 @@ export async function prepareBrowser() {
   if (existsSync('/usr/bin/chromium')) return '/usr/bin/chromium'
   const home = join(cache, 'install')
   mkdirSync(home, { recursive: true })
+  const { chromium } = await import('playwright')
   const executable = chromium.executablePath()
   if (!existsSync(executable)) {
     const env = { ...environment(home), PLAYWRIGHT_BROWSERS_PATH: dirname(dirname(dirname(executable))) }
@@ -87,7 +91,7 @@ export async function prepareBrowser() {
   return executable
 }
 
-export async function prepareHost(version) {
+async function prepareHost(version) {
   const dir = join(cache, 'hosts', version)
   const bin = join(dir, 'node_modules/.bin/dsh')
   if (!existsSync(bin)) {
@@ -107,14 +111,23 @@ export async function prepareHost(version) {
   return { dir, bin }
 }
 
-export async function install({ dir, name, version }, { src, commit }, work, result) {
-  const host = await prepareHost(version)
+export async function install({ dir, name, version }, { src, commit }, work, result, hosts) {
+  if (!hosts.has(version)) hosts.set(version, prepareHost(version))
+  const host = await hosts.get(version)
   const env = environment(work)
   const actual = await run(host.bin, ['--version'], work, env)
   if (actual !== version) throw Error(`Expected DSH ${version}, got ${actual}`)
   result.actual = actual
   const spec = `git+${pathToFileURL(src)}#${commit}&path:/${relative('.', dir)}`
-  await run(host.bin, ['plugin', '--profile', 'web', 'add', '--ignore-scripts', spec], work, env)
+  // Only the installer sees the shared download cache, never the isolated worker.
+  const installer = {
+    ...env,
+    XDG_CACHE_HOME: join(cache, 'pnpm/cache'),
+    pnpm_config_store_dir: join(cache, 'pnpm/store'),
+    pnpm_config_prefer_offline: 'true',
+    pnpm_config_package_import_method: 'copy',
+  }
+  await run(host.bin, ['plugin', '--profile', 'web', 'add', '--ignore-scripts', spec], work, installer)
   const profile = join(env.DSH_HOME, 'profiles/web')
   const pkg = JSON.parse(readFileSync(join(profile, 'package.json')))
   if (pkg.dependencies?.[name] !== spec || !pkg.dsh?.profile?.bundles?.includes(name)) throw Error('Unconfirmed Git installation: ' + name)

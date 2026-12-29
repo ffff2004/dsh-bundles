@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os'
 import { relative } from 'node:path'
 import { parseArgs } from 'node:util'
 import semver from 'semver'
@@ -21,6 +22,7 @@ function selectBundles(selectors) {
 
 export function plan(args) {
   const { values } = parseArgs({ args, options: {
+    jobs: { type: 'string' },
     bundle: { type: 'string', multiple: true },
     tag: { type: 'string', multiple: true },
     target: { type: 'boolean' },
@@ -30,6 +32,8 @@ export function plan(args) {
     help: { type: 'boolean' },
   } })
   const { json = false, plan = false, help = false } = values
+  const jobs = values.jobs ?? String(Math.min(5, availableParallelism()))
+  check(/^[1-9]\d*$/u.test(jobs) && Number.isSafeInteger(Number(jobs)), '--jobs requires a positive integer')
   const rows = []
   if (help) return { rows, json, plan, help }
   check(!values.target || !values.tag, '--target and --tag are mutually exclusive')
@@ -58,5 +62,5 @@ export function plan(args) {
     }
     for (const version of versions) rows.push({ dir, name, version })
   }
-  return { rows, json, plan, help }
+  return { rows, jobs: Number(jobs), json, plan, help }
 }

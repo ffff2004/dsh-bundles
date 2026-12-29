@@ -5,14 +5,14 @@ import { writeFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { chromium } from 'playwright'
 import { scenarios } from './scenarios.mjs'
 import { startModel } from './model.mjs'
 
 const [bin, executablePath, name, scenario] = process.argv.slice(2)
 const home = process.env.HOME, workspace = join(home, 'workspace')
 const port = 3080 // fresh network namespace for every combination
-const result = { status: 'unverified', tests: [] }
+const timings = {}
+const result = { timings, status: 'unverified', tests: [] }
 let browser, child, model, url, log = '', consoleLog = ''
 const env = { ...process.env }
 const record = chunk => { log = (log + chunk).slice(-65536) }
@@ -29,6 +29,11 @@ async function boot() {
   child = spawn(bin, ['web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], { cwd: workspace, env })
   child.stdout.on('data', record)
   child.stderr.on('data', record)
+  const ready = await Promise.allSettled([waitForHost(), launchBrowser()])
+  for (const task of ready) if (task.status === 'rejected') throw task.reason
+}
+
+async function waitForHost() {
   for (let i = 0; i < 300 && child.exitCode === null; i++) {
     url = log.match(/dsh web: (http:\/\/127\.0\.0\.1:\d+\/\S*)/u)?.[1]
     if (url) break
@@ -44,6 +49,10 @@ async function boot() {
   }
   if (!url) throw Error('Web host failed to start; see host.log')
   result.assembled = true
+}
+
+async function launchBrowser() {
+  const { chromium } = await import('playwright')
   browser = await chromium.launch({ executablePath, headless: true })
   browser.on('context', context => {
     context.setDefaultTimeout(12000)
@@ -52,10 +61,17 @@ async function boot() {
   })
 }
 
+async function measure(stage, operation) {
+  const start = performance.now()
+  try { return await operation() } finally { timings[stage] = Math.round(performance.now() - start) }
+}
+
 try {
-  await boot()
-  const { default: verify } = await import(scenario)
-  const report = await scenarios(verify, { workspace, browser, port, url, conversation: model.conversation })
+  await measure('boot', boot)
+  const report = await measure('scenarios', async () => {
+    const { default: verify } = await import(scenario)
+    return scenarios(verify, { workspace, browser, port, url, conversation: model.conversation })
+  })
   Object.assign(result, report)
   if (report.status === 'passed' && (child.exitCode !== null || child.signalCode)) {
     result.status = 'unverified'
@@ -64,6 +80,7 @@ try {
 } catch (error) {
   result.error = error.stack || String(error)
 } finally {
+  const start = performance.now()
   const page = result.error && browser?.contexts().flatMap(c => c.pages()).at(-1)
   if (page) await page.screenshot({ path: 'failure.png', timeout: 3000 }).catch(() => {})
   try {
@@ -75,5 +92,6 @@ try {
     }
     await model?.close()
   } catch (error) { result.cleanupError = error.message }
+  timings.cleanup = Math.round(performance.now() - start)
   writeFileSync('evidence.json', JSON.stringify({ result, log, consoleLog }))
 }

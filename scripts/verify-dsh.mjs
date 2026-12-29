@@ -1,9 +1,9 @@
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { plan } from './verify/plan.mjs'
-import { cache, checkSignal, install, prepareBrowser, run, snapshot, temporary } from './verify/prepare.mjs'
+import { cache, cancel, checkSignal, install, prepareBrowser, run, snapshot, temporary } from './verify/prepare.mjs'
 
-const help = 'pnpm verify:dsh [--bundle <name>]... [--target | --tag dsh-v<version> ...] [--include-min] [--plan] [--json]'
+const help = 'pnpm verify:dsh [--bundle <name>]... [--target | --tag dsh-v<version> ...] [--include-min] [--jobs <n>] [--plan] [--json]'
 const scrub = text => text.replace(/(token=|Bearer |api[_-]key[=: ]+)[:\w.-]+/giu, '$1[redacted]')
 const readOnly = path => ['--ro-bind', path, path]
 
@@ -29,14 +29,18 @@ async function isolated(row, source, browser, work, { host, env }) {
   return JSON.parse(scrub(readFileSync(join(work, 'evidence.json'), 'utf8')))
 }
 
-async function execute(row, source, browser) {
+async function execute(row, { source, browser, hosts }) {
+  const start = performance.now()
   const { dir: work, remove } = temporary()
-  const result = { name: row.name, version: row.version, commit: source.commit, install: 'git+file', status: 'unverified', tests: [] }
+  const timings = {}
+  const result = { timings, name: row.name, version: row.version, commit: source.commit, install: 'git+file', status: 'unverified', tests: [] }
   let log = '', consoleLog = ''
   try {
-    const installation = await install(row, source, work, result)
+    const installation = await install(row, source, work, result, hosts)
+    timings.install = Math.round(performance.now() - start)
     const data = await isolated(row, source, browser, work, installation)
-    Object.assign(result, data.result)
+    Object.assign(timings, data.result.timings)
+    Object.assign(result, data.result, { timings })
     log = data.log
     consoleLog = data.consoleLog
   } catch (error) {
@@ -47,6 +51,7 @@ async function execute(row, source, browser) {
     }
     if (result.installed) result.fatal = true // isolation worker exited without evidence
   } finally {
+    timings.install ??= Math.round(performance.now() - start)
     try {
       if (result.status !== 'passed' || result.cleanupError) {
         mkdirSync(cache, { recursive: true })
@@ -56,9 +61,12 @@ async function execute(row, source, browser) {
         if (existsSync(join(work, 'failure.png'))) copyFileSync(join(work, 'failure.png'), join(result.artifacts, 'failure.png'))
       }
     } finally {
+      const cleanup = performance.now()
       try { remove() } catch (error) { result.cleanupError = `${work}: ${error.message}` }
+      timings.cleanup = (timings.cleanup ?? 0) + Math.round(performance.now() - cleanup)
     }
   }
+  timings.total = Math.round(performance.now() - start)
   result.cleanup = result.cleanupError ? 'failed' : 'ok'
   if (result.artifacts) writeFileSync(join(result.artifacts, 'result.json'), JSON.stringify(result, null, 2))
   return result
@@ -70,38 +78,48 @@ function print(row) {
   if (row.warning) console.log('  Warning:', row.warning)
   if (row.error) console.log(row.error)
   if (row.artifacts) console.log('  Diagnostics:', row.artifacts)
+  if (row.timings) console.log('  Timings (ms):', Object.entries(row.timings).map(([key, ms]) => `${key}=${ms}`).join(' '))
   if (row.cleanup) console.log('  Cleanup:', row.cleanupError ?? row.cleanup)
 }
 
 async function main() {
+  const start = performance.now()
   const options = plan(process.argv.slice(2))
   if (options.help) return console.log(help)
   if (!options.rows.length) throw Error('No active bundles selected')
   if (options.plan) return options.json ? console.log(JSON.stringify(options.rows)) : options.rows.forEach(print)
   const root = temporary()
-  const results = []
+  const results = new Array(options.rows.length)
   try {
     const source = snapshot(root.dir, options.rows)
     const browser = await prepareBrowser()
     if (!options.json) console.log('Git snapshot:', source.commit)
-    for (const row of options.rows) {
-      const result = await execute(row, source, browser)
-      results.push(result)
-      if (!options.json) print(result)
-      if (result.status !== 'passed' || result.cleanupError) process.exitCode = 1
-      checkSignal()
-      if (result.fatal || result.cleanupError) {
-        for (const pending of options.rows.slice(results.length)) {
-          const skipped = { name: pending.name, version: pending.version, status: 'unverified', error: 'Stopped after isolation or cleanup failure' }
-          results.push(skipped)
-          if (!options.json) print(skipped)
-        }
-        break
+    const shared = { source, browser, hosts: new Map() }
+    let next = 0
+    async function lane() {
+      while (next < options.rows.length) {
+        checkSignal()
+        const index = next++
+        const result = await execute(options.rows[index], shared)
+        results[index] = result
+        if (result.status !== 'passed' || result.cleanupError) process.exitCode = 1
+        if (result.fatal || result.cleanupError) throw Error('Stopped after isolation or cleanup failure')
       }
     }
+    // Drain all lanes before removing their common Git source.
+    const count = Math.min(options.jobs, options.rows.length)
+    await Promise.all(Array.from({ length: count }, () => lane().catch(cancel)))
+    checkSignal()
   } finally {
     root.remove()
+    for (const [i, { name, version }] of options.rows.entries()) {
+      results[i] ??= { name, version, status: 'unverified', error: 'Stopped before verification' }
+    }
     if (options.json) console.log(JSON.stringify(results))
+    else {
+      results.forEach(print)
+      console.log(`Total: ${Math.round(performance.now() - start)} ms`)
+    }
   }
 }
 

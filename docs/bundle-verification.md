@@ -8,6 +8,7 @@
 
 ```bash
 pnpm verify:dsh --plan --json
+pnpm verify:dsh --jobs 1  # 串行排查
 # 管道读取 JSON 时，避免 pnpm 在非零退出时向 stdout 追加生命周期错误
 pnpm --reporter=silent run verify:dsh --include-min --json
 pnpm verify:dsh --bundle github-link --include-min
@@ -17,6 +18,7 @@ pnpm verify:dsh --target --include-min
 
 - 默认验证全部 `active` 包，各用自己 `maintenance.yaml` 中的 `dsh.reference.tag`。重复 `--bundle` 可选多个包，同 `check:dsh` 支持短包名、完整包名或源码目录；显式选择弃用包会报错。
 - `--target` 用根 `dsh.yaml` 的基线替代各包基准。也可改用一个或多个 `--tag dsh-v<精确版本>`，每个包都跑每个指定版本。两种方式互斥。
+- `--jobs <正整数>` 限制同时运行的组合数，默认取可用 CPU 并行度与 5 的较小值。组合内场景仍串行执行。
 - `--include-min` 在上述选择上为每个包追加自身 `engines.dsh` 下限，按包去重。下限由 SemVer 范围计算，不保证该版本已发布。
 
 ## 运行环境与隔离
@@ -24,6 +26,8 @@ pnpm verify:dsh --target --include-min
 实跑需要 Linux、允许创建用户命名空间的 `bwrap`（Bubblewrap）和 Git。Playwright 优先使用 `/usr/bin/chromium`，缺失时自动安装 Chromium。准备阶段可能联网下载宿主、依赖和浏览器；只运行可信的工作树与依赖。
 
 验证器将当前工作树中所选包的普通文件制作成临时 Git 快照，包括未提交的修改和未被忽略的未跟踪文件。用 `git+file` 从快照的包子目录安装，不链接开发目录，也不切回历史包。安装时用 `--ignore-scripts` 禁用依赖的生命周期脚本。验证的是 Git 子目录安装，不覆盖市场索引、远程拉取或 npm tarball。
+
+安装阶段在 `${XDG_CACHE_HOME:-$HOME/.cache}/dsh-bundles/verify/` 下复用精确版本宿主（`hosts/`）和 pnpm 下载缓存（`pnpm/`）。优先复用缓存，缺失时仍需联网；每个组合都重新安装并复制依赖，不复用已安装的 profile 或验证结果。运行阶段不挂载共享 pnpm 缓存。
 
 每个包与版本组合使用独立的临时 profile、工作区和浏览器数据，仅传入白名单环境变量。仅运行阶段通过系统网络隔离限制访问，真实宿主、Playwright 和本地模拟模型在隔离环境内交互。使用合成数据，不接入用户实例或真实模型。
 
@@ -49,7 +53,9 @@ export default async function verify({ test, browser, conversation }) {
 
 ## 判读结果
 
-组合串行执行。组合内首次失败就停止该组合，清理后继续下一组；隔离或清理失败时终止整轮。失败诊断保存在 `${XDG_CACHE_HOME:-$HOME/.cache}/dsh-bundles/verify/`。
+结果按计划顺序输出。组合内首次失败就停止该组合，不影响其他组合；隔离或清理失败时停止调度、取消运行中的任务并等待清理。失败诊断保存在 `${XDG_CACHE_HOME:-$HOME/.cache}/dsh-bundles/verify/`。
+
+实测结果的 `timings` 以毫秒记录安装（`install`，含准备宿主及核对版本）、启动（`boot`，含配置检查及浏览器）、场景（`scenarios`）、清理（`cleanup`）和组合总耗时（`total`）。未执行的阶段可缺省。总耗时还包括隔离进程等开销。普通输出的 `Total` 为整轮墙钟时间，包含公共准备和清理；并发时不要将各组合耗时相加。
 
 | 结果 | 证据 |
 | --- | --- |

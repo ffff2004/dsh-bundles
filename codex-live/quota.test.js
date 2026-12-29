@@ -52,7 +52,7 @@ function usage(overrides = {}) {
  *   throwing simulates a transport failure.
  * @returns {{ service: object, calls: { url: string, init: object }[] }} the service and its wire log.
  */
-function harness({ auth = CREDENTIAL, usage: usageBody, credits, now = () => NOW, baseUrl = BASE_URL, respond, authPath } = {}) {
+function harness({ auth = CREDENTIAL, readAuth, usage: usageBody, credits, now = () => NOW, baseUrl = BASE_URL, respond, authPath } = {}) {
   const calls = []
   const fetchJson = async (url, init) => {
     calls.push({ url, init })
@@ -66,7 +66,7 @@ function harness({ auth = CREDENTIAL, usage: usageBody, credits, now = () => NOW
     throw new Error(`unexpected upstream URL ${url}`)
   }
   const service = createQuotaService({
-    readAuth: async () => (auth === null ? undefined : auth),
+    readAuth: readAuth ?? (async () => (auth === null ? undefined : auth)),
     fetchJson,
     now,
     baseUrl,
@@ -415,3 +415,40 @@ test('names the configured credential path in credential statuses', async () => 
   const bare = harness({ auth: null })
   assert.deepEqual(await bare.service.snapshot(), { status: 'no-credential' })
 })
+
+for (const delayed of [USAGE_URL, CREDITS_URL]) {
+  test(`switching accounts isolates cached and pending data during ${delayed}`, async () => {
+    let accountId = 'first'
+    const started = Promise.withResolvers()
+    const release = Promise.withResolvers()
+    let refreshing = false
+    const { service } = harness({
+      readAuth: async () => ({ ...CREDENTIAL, accountId }),
+      respond: async (url, init) => {
+        const id = init.headers['ChatGPT-Account-Id']
+        if (refreshing && id === 'first' && url === delayed) {
+          started.resolve()
+          await release.promise
+        }
+        const body = url === USAGE_URL
+          ? usage({ email: `${id}@example.com`, rate_limit_reset_credits: { available_count: 1 } })
+          : { credits: [{ id, status: 'available' }] }
+        return { status: 200, body }
+      },
+    })
+    const check = (view, id) => {
+      assert.equal(view.email, `${id}@example.com`)
+      assert.equal(view.credits.items[0].id, id)
+    }
+    check(await service.snapshot(), 'first')
+    refreshing = true
+    const pending = service.snapshot({ refresh: true })
+    await started.promise
+    accountId = 'second'
+    check(await service.snapshot(), 'second')
+    check(await service.snapshot({ refresh: true }), 'second')
+    release.resolve()
+    check(await pending, 'first')
+    check(await service.snapshot(), 'second')
+  })
+}

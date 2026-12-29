@@ -5,13 +5,14 @@
  * `window.__ModuleLoader__`; the test installs that global, imports the file,
  * and calls the factory with fake platform modules. No browser, network, or
  * installed dependency is needed. The pure functions are reached through the
- * factory's `__test` field; the component itself is never rendered here.
+ * factory's `__test` field; the input slot is rendered with a small hook stub.
  *
  * Run: node --test
  */
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
+import { setImmediate as tick } from 'node:timers/promises'
 
 const packageJson = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'))
 const clientSource = await readFile(new URL('./client.js', import.meta.url), 'utf8')
@@ -33,10 +34,18 @@ try {
   else globalThis.window = previousWindow
 }
 
-/** Minimal React surface: the factory only wires it up, the component is not rendered. */
+const buttons = new Map()
+
+/** Render function components and collect text and clickable controls. */
 const React = {
-  createElement: () => null,
+  createElement(type, props, ...children) {
+    if (typeof type === 'function') return type(props)
+    const text = type === 'style' ? '' : children.flat().join('')
+    if (props?.onClick) buttons.set(props['aria-label'] ?? text, props.onClick)
+    return text
+  },
   Fragment: Symbol('Fragment'),
+  useSyncExternalStore(_subscribe, snapshot) { return snapshot() },
   useState() {},
   useEffect() {},
   useMemo(factory) { return factory() },
@@ -138,6 +147,12 @@ test('remainingPercentOf rounds and clamps the remaining percentage', () => {
   assert.equal(100 - api.remainingPercentOf({ remainingPercent: 89.6 }), 10)
 })
 
+test('remaining quota uses inclusive warning and danger thresholds', () => {
+  for (const percent of [0, 15]) assert.equal(api.remainingColor(percent), 'var(--dsw-alias-state-error-primary)')
+  for (const percent of [16, 30]) assert.equal(api.remainingColor(percent), 'var(--dsw-alias-state-warn-primary)')
+  assert.equal(api.remainingColor(31), undefined)
+})
+
 test('outcomeText covers every outcome with non-empty copy', () => {
   assert.equal(api.outcomeText('reset', 2), '已重置 2 个窗口')
   assert.equal(api.outcomeText('reset'), '已重置')
@@ -154,10 +169,12 @@ test('the Chinese and English dictionaries have identical key sets', () => {
   assert.deepEqual(Object.keys(api.zh).sort(), Object.keys(api.en).sort())
 })
 
-test('apply registers the codex-quota section and both dictionaries', () => {
-  let registration
+function apply(services) {
+  const slots = new Map()
   let dictionaries
   const ctx = {
+    get(key) { return services?.[key] },
+    inject(_keys, callback) { if (services) callback({ ...ctx, ...services }) },
     effect(factory) { return factory() },
     locale: {
       register(ns, dicts) { dictionaries = { ns, dicts }; return () => {} },
@@ -166,10 +183,16 @@ test('apply registers the codex-quota section and both dictionaries', () => {
     },
     slots: {
       inject(_key, callback) { callback() },
-      register(options, component) { registration = { options, component }; return () => {} },
+      register(options, component) { slots.set(options.name, { options, component }); return () => {} },
     },
   }
   factory.apply(ctx)
+  return { slots, dictionaries }
+}
+
+test('apply registers the codex-quota section and both dictionaries', () => {
+  const { slots, dictionaries } = apply()
+  const registration = slots.get('settings.section')
   assert.equal(dictionaries.ns, 'codexQuota')
   assert.deepEqual(Object.keys(dictionaries.dicts).sort(), ['en', 'zh'])
   assert.equal(registration.options.name, 'settings.section')
@@ -178,6 +201,78 @@ test('apply registers the codex-quota section and both dictionaries', () => {
   assert.equal(registration.options.locale, 'codexQuota')
   assert.equal(registration.options.label(), 'nav')
   assert.equal(typeof registration.component, 'function')
+})
+
+test('the input bar follows the configured provider and reloads quota on demand and after completed turns', async t => {
+  const quota = 'api/codex-live/quota'
+  const route = 'custom-codex'
+  const reads = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    reads.push(`${options?.method ?? 'GET'} ${url}`)
+    if (url === `${quota}?routeOnly=1`) return Response.json({ route })
+    return Response.json({ status: 'ok', windows: [{ limitSeconds: 18000, remainingPercent: 73 }] })
+  })
+
+  let provider = 'codex-live'
+  let notify, change, opened
+  const eventSource = {
+    subscribe(listener) { notify = listener },
+    getSnapshot: () => ({ change }),
+  }
+  const store = { getSnapshot: () => ({ current: { provider } }) }
+  const { slots } = apply({
+    sessions: { binding: () => ({ eventSource }) },
+    modelDirectories: { directoryFor: () => ({ store }) },
+    settingsNavigation: { open(target) { opened = target } },
+  })
+  const { options, component } = slots.get('conversation.input.right')
+  const props = options.inject('session')
+
+  // Drive renders explicitly, retaining state and running effects when dependencies change.
+  const hooks = []
+  let cursor
+  t.mock.method(React, 'useState', initial => {
+    const i = cursor++
+    return [hooks[i] ?? initial, value => { hooks[i] = value }]
+  })
+  t.mock.method(React, 'useEffect', (effect, deps) => {
+    const i = cursor++
+    if (hooks[i] && deps.every((dep, j) => dep === hooks[i][j])) return
+    hooks[i] = deps
+    effect()
+  })
+  function render() {
+    cursor = 0
+    buttons.clear()
+    return component(props)
+  }
+  assert.equal(render(), null)
+  await tick()
+  assert.equal(render(), null)
+  assert.deepEqual(reads, [`GET ${quota}?routeOnly=1`])
+
+  provider = route
+  render()
+  await tick()
+  assert.equal(render(), '5h 73%')
+  assert.equal(reads.at(-1), `GET ${quota}`)
+  buttons.get('5h 73%')()
+  assert.deepEqual(opened, { section: 'codex-quota' })
+  buttons.get('refresh')()
+  await tick()
+  assert.equal(reads.at(-1), `GET ${quota}?refresh=1`)
+
+  function end(kind) {
+    const event = { type: 'turn/end', data: { reason: { kind } } }
+    change = { kind: 'append', entries: [{ event }] }
+    notify()
+  }
+  end('cancelled')
+  assert.equal(reads.length, 3)
+  end('completed')
+  await tick()
+  assert.equal(reads.length, 4)
+  assert.equal(reads.at(-1), `GET ${quota}`)
 })
 
 test('names the Host-reported credential path, falling back to the default home', () => {

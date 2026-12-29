@@ -12,7 +12,8 @@
 - `packages/llm/llm/src/index.ts` → `LlmRuntime.registerAdapter`：首次注册后保留返回的 `AdapterRegistrationHandle`；模型签名变化时调用 `replace([route])`，触发 `llm/adapters-updated`。错误使用同一宿主模块的 `LlmError`，避免重复安装破坏 `HarnessError` 实例判定。
 - `packages/util/launch-environment/src/index.ts` → `launchEnvironmentOf` 提供启动环境快照；`packages/llm/llm/src/content.ts` → `resolveImageAttachmentAccess` 结合 `attachments` 和 `fs.processPathFromHostPath` 解析图片访问方式。
 
-## 额度页（[routes.js](routes.js)、[client.js](client.js)）
+## 输入栏与额度页（[routes.js](routes.js)、[client.js](client.js)）
 
 - `packages/client/connection/src/rpc.ts` → `ConnectionFetchRoute`：仅在 `connection` 可用时经 `connection.fetch.register` 注册查询与消费路由。远程访问依赖 `packages/client/connection/src/rpc-host.ts` 的 `HostConnectionService` 拒绝非 owner 请求（403），并非由页面控制权限。
-- `packages/client/ui-settings-general/src/client/index.ts` 声明 `settings.section` 列表插槽；浏览器端在此注册 `codex-quota`，不参与模型路由注册。
+- `packages/client/ui-settings-general/src/client/index.ts` 声明 `settings.section` 列表插槽；浏览器端在此注册 `codex-quota`，并通过 `settingsNavigation.open` 跳转。
+- `packages/client/ui-conversation/src/client/contract/slots.ts` → `conversation.input.right`：按会话订阅 `modelDirectories` 的当前提供商，与 `?routeOnly=1` 返回的路由匹配才读取额度。参照 `packages/client/ui-chat/src/client/apply.ts`，只处理会话事件流新追加的正常 `turn/end`，不回放历史。

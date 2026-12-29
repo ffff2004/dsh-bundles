@@ -82,13 +82,6 @@ const OUTCOMES = new Map([
  */
 export function createQuotaService({ readAuth, fetchJson, now, baseUrl, authPath }) {
   /**
-   * Bumped whenever a redemption invalidates the caches. A request that started
-   * under an older epoch still resolves for its caller, but must not seed the
-   * cache with data from before the reset.
-   */
-  let epoch = 0
-
-  /**
    * The credential when it can talk to the ChatGPT surface, or the status that
    * says why it cannot. One predicate keeps the read path and the redemption
    * path from disagreeing about who counts as logged in.
@@ -211,9 +204,7 @@ export function createQuotaService({ readAuth, fetchJson, now, baseUrl, authPath
   }
 
   /**
-   * One 60s memo with single-flight. A service instance serves exactly one
-   * account, so each projection owns one slot; the redemption epoch keeps a read
-   * that started before a reset from seeding the cache with pre-reset data.
+   * One 60s memo with single-flight for one account and projection.
    * @param {(credential: object) => Promise<unknown>} read - one upstream read.
    * @param {(value: unknown) => boolean} cacheable - whether that result may be cached.
    * @param {(value: unknown) => number} stampedAt - the instant the value became known.
@@ -222,17 +213,15 @@ export function createQuotaService({ readAuth, fetchJson, now, baseUrl, authPath
   const memo = (read, cacheable, stampedAt) => {
     let cache
     let inFlight
-    /** The cached read. `clear` drops the slot; callers holding a result keep it. */
-    const load = (credential, refresh) => {
+    return (credential, refresh) => {
       if (!refresh && cache !== undefined && now() - cache.at < CACHE_TTL_MS) {
         return Promise.resolve(cache.value)
       }
       // Single-flight: a refresh that lands on an in-flight read shares it rather
       // than racing another request, and every concurrent caller shares too.
       if (inFlight !== undefined) return inFlight
-      const started = epoch
       const pending = read(credential).then((value) => {
-        if (cacheable(value) && started === epoch) cache = { at: stampedAt(value), value }
+        if (cacheable(value)) cache = { at: stampedAt(value), value }
         return value
       })
       inFlight = pending
@@ -242,29 +231,20 @@ export function createQuotaService({ readAuth, fetchJson, now, baseUrl, authPath
       void pending.then(settle, settle)
       return pending
     }
-    load.clear = () => { cache = undefined }
-    return load
   }
 
-  /** Usage is cached only when the read succeeded; its fetch instant stamps it. */
-  const loadUsage = memo(
-    credential => fetchUsage(credential),
-    result => result.status === 'ok',
-    result => result.usage.fetchedAt,
-  )
-
-  /** A credit failure (`undefined`) is not cached: the next open retries it. */
-  const loadCredits = memo(
-    credential => fetchCredits(credential),
-    items => items !== undefined,
-    () => now(),
-  )
-
-  /** Drop both projections after a redemption changed what upstream would say. */
-  const clearCaches = () => {
-    epoch += 1
-    loadUsage.clear()
-    loadCredits.clear()
+  // Keep only the active account. Each snapshot captures both readers before
+  // awaiting usage, so even a late credit lookup stays with its original account.
+  let active
+  const readersFor = (accountId) => {
+    if (active?.accountId !== accountId) {
+      active = {
+        accountId,
+        loadUsage: memo(fetchUsage, result => result.status === 'ok', result => result.usage.fetchedAt),
+        loadCredits: memo(fetchCredits, items => items !== undefined, now),
+      }
+    }
+    return active
   }
 
   /**
@@ -278,6 +258,7 @@ export function createQuotaService({ readAuth, fetchJson, now, baseUrl, authPath
       // Only the credential statuses name the file the user must refresh.
       return planned.status === 'no-plan' ? planned : statusWithPath(planned.status)
     }
+    const { loadUsage, loadCredits } = readersFor(planned.credential.accountId)
     const usage = await loadUsage(planned.credential, refresh)
     if (usage.status !== 'ok') return usage
     const { fetchedAt, plan, email, windows, availableCount } = usage.usage
@@ -324,7 +305,7 @@ export function createQuotaService({ readAuth, fetchJson, now, baseUrl, authPath
       // A redemption invalidates both projections whether it succeeded or not:
       // a failed attempt can still have changed upstream state, and the next
       // snapshot must not answer from before the attempt.
-      clearCaches()
+      active = undefined
       release()
     }
   }

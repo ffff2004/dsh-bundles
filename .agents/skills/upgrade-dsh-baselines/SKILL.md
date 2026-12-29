@@ -26,7 +26,7 @@ description: 在 dsh-bundles 仓库升级 DSH 开发基线、迁移维护中的 
 
 1. 按开发基线流程更新 `dsh.yaml`、新包默认范围、依赖和浏览器规范的核对记录、策略快照及必要的脚手架或工具链。逐包更新 reference、manifest、源码依据和锁文件。修复过时说明和行为测试缺口；仅测试自己的公开契约。无关功能增强留给报告。
 2. 运行 `pnpm sync:dsh-policy`、`pnpm sync:docs`。在干净副本用 `pnpm install --frozen-lockfile --strict-peer-dependencies` 验证目标安装。对保留下限的包，按旧版本分组在临时副本安装匹配的测试依赖并复跑；保留待发布的生产依赖和 peer 声明。不要拿旧源码测试冒充新包回兼验证。
-3. 调用 `verify-dsh-bundles`，传入当前 worktree、目标版本及每个保留旧下限的包对应的最低版本。按返回的逐包、逐版本证据区分通过、失败和未验证；失败时修复并复验，阻塞时明确报告。
+3. 在当前 worktree 调用 `verify-dsh-bundles`，用 `pnpm verify:dsh --target --include-min` 实测迁移范围（局部迁移时逐包追加 `--bundle`）。核对计划中的根基线与目标 tag 一致、每个保留的下限都在对应包下。逐组合修复失败并复验；未验证的列为阻塞。
 4. 仅将实际运行验证通过的版本写入各包 `dsh.verified`，按维护规范保留适用历史，移除不再支持的记录。重新 `pnpm sync:docs`，运行 `pnpm check:dsh`、`pnpm check:dsh --target`、`pnpm check` 和 `git diff --check`。逐项处理失败，注明跳过项。
 5. 审查差异，按仓库约定提交本次变更；用 `pnpm exec changeset status --since <起始提交>` 确认发布范围。未获授权不推送、合并、发布或改动现用服务。
 

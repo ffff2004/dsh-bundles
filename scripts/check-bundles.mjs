@@ -82,6 +82,10 @@ function checkBundle({ dir, path, manifest: pkg }) {
     }
   }
   required('README.md', 'package.json')
+  const maintenance = required('maintenance.yaml', 'bundle', false)
+  if (maintenance && parse(readFileSync(maintenance, 'utf8'))?.status === 'active') {
+    required('verify.mjs', 'active bundle', false)
+  }
   const sources = sourceFiles(dir).filter(file => required(file, 'source', false))
   if (!sources.some(file => matchesGlob(file, testPattern))) fail('no test file discoverable by node --test')
   const exported = checkExports(pkg, dir, required, fail)
@@ -124,6 +128,7 @@ function checkExports(pkg, dir, required, fail) {
 
 function checkImports(dir, sources, required, fail) {
   const linter = new Linter()
+  const root = realpathSync(dir)
   for (const file of sources.filter(file => !isTestFile(file))) {
     const source = join(dir, file)
     const collector = {
@@ -133,10 +138,12 @@ function checkImports(dir, sources, required, fail) {
           if (!/^\.{1,2}(?:\/|$)/u.test(specifier)) return
           const from = `${file}:${node.loc.start.line} (${specifier})`
           try {
-            const target = node.type === 'CallExpression'
-              ? createRequire(source).resolve(specifier)
-              : fileURLToPath(new URL(specifier, pathToFileURL(source)))
-            required(target, from)
+            const commonJS = node.type === 'CallExpression'
+            const request = commonJS ? resolve(dirname(source), specifier) : fileURLToPath(new URL(specifier, pathToFileURL(source)))
+            const target = required(commonJS ? createRequire(source).resolve(specifier) : request, from)
+            if (target && (isTestFile(relative(dir, request)) || isTestFile(relative(root, realpathSync(target))))) {
+              fail(`${from}: production code cannot import test files`)
+            }
           } catch (error) {
             fail(`${from}: ${error.message}`)
           }

@@ -50,7 +50,7 @@ function fixture(t) {
   return { cwd, run, read, commit: git('rev-parse', 'HEAD') }
 }
 
-test('Host and Web scaffolds pass repository checks and sync the catalog without claiming runtime verification', t => {
+test('Host and Web scaffolds pass repository checks and sync the catalog without claiming runtime verification', async t => {
   const { cwd, run, read, commit } = fixture(t)
   run(0, 'host')
   run(0, 'web', '--client', '--dir', 'source', '--dsh-repo', cwd, '--tag', 'dsh-v1.2.3-rc.1', '--engines', '>=1.2.3-rc.1 <2.0.0-0')
@@ -71,7 +71,11 @@ test('Host and Web scaffolds pass repository checks and sync the catalog without
   // A child inheriting NODE_TEST_CONTEXT silently skips nested test discovery.
   const env = { ...process.env }
   delete env.NODE_TEST_CONTEXT
-  for (const dir of ['host', 'source']) execFileSync(process.execPath, ['--test'], { cwd: join(cwd, dir), env })
+  for (const dir of ['host', 'source']) {
+    const { default: verify } = await import(join(cwd, dir, 'verify.mjs'))
+    await assert.doesNotReject(verify())
+    execFileSync(process.execPath, ['--test'], { cwd: join(cwd, dir), env })
+  }
 })
 
 test('invalid inputs, missing tags, existing paths and duplicate names leave no scaffold or catalog edits', t => {

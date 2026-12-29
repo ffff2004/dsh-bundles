@@ -1,0 +1,62 @@
+# 真实宿主验证
+
+`pnpm verify:dsh` 把当前工作树的 bundle 安装到指定版本的真实 DSH，运行包内场景。它独立于 `pnpm check`，也不替代[对照上游源码](<bundle-maintenance.md#对照本地-dsh-源码>)：实测检查行为，源码核对检查 tag、依赖和引用依据。
+
+## 选择包与版本
+
+先在目标 worktree 根运行 `pnpm install --frozen-lockfile`。可先加 `--plan` 查看组合，不安装宿主、不运行场景；`--json` 为计划或实测输出机器可读结果。
+
+```bash
+pnpm verify:dsh --plan --json
+# 管道读取 JSON 时，避免 pnpm 在非零退出时向 stdout 追加生命周期错误
+pnpm --reporter=silent run verify:dsh --include-min --json
+pnpm verify:dsh --bundle github-link --include-min
+pnpm verify:dsh --bundle github-link --bundle lean-preset --tag dsh-v0.4.0-rc.1 --tag dsh-v0.4.0-alpha.1
+pnpm verify:dsh --target --include-min
+```
+
+- 默认验证全部 `active` 包，各用自己 `maintenance.yaml` 中的 `dsh.reference.tag`。重复 `--bundle` 可选多个包，同 `check:dsh` 支持短包名、完整包名或源码目录；显式选择弃用包会报错。
+- `--target` 用根 `dsh.yaml` 的基线替代各包基准。也可改用一个或多个 `--tag dsh-v<精确版本>`，每个包都跑每个指定版本。两种方式互斥。
+- `--include-min` 在上述选择上为每个包追加自身 `engines.dsh` 下限，按包去重。下限由 SemVer 范围计算，不保证该版本已发布。
+
+## 运行环境与隔离
+
+实跑需要 Linux、允许创建用户命名空间的 `bwrap`（Bubblewrap）和 Git。Playwright 优先使用 `/usr/bin/chromium`，缺失时自动安装 Chromium。准备阶段可能联网下载宿主、依赖和浏览器；只运行可信的工作树与依赖。
+
+验证器将当前工作树中所选包的普通文件制作成临时 Git 快照，包括未提交的修改和未被忽略的未跟踪文件。用 `git+file` 从快照的包子目录安装，不链接开发目录，也不切回历史包。安装时用 `--ignore-scripts` 禁用依赖的生命周期脚本。验证的是 Git 子目录安装，不覆盖市场索引、远程拉取或 npm tarball。
+
+每个包与版本组合使用独立的临时 profile、工作区和浏览器数据，仅传入白名单环境变量。仅运行阶段通过系统网络隔离限制访问，真实宿主、Playwright 和本地模拟模型在隔离环境内交互。使用合成数据，不接入用户实例或真实模型。
+
+## 编写场景
+
+每个 `active` 包在包根提供 `verify.mjs`，默认导出异步函数。它是[测试入口](<dependency-policy.md#源码检查边界>)，无需随包发布。`pnpm new:bundle` 生成的空入口不构成验证。例如，验证轻量 PTC 预设实际送达模型的工具：
+
+```js
+import assert from 'node:assert/strict'
+
+export default async function verify({ test, browser, conversation }) {
+  await test('轻量 PTC 模式只向模型暴露 run_code', async () => {
+    const { tools } = await conversation(browser, { preset: '轻量 PTC 模式' })
+    assert.deepEqual(tools.map(tool => tool.name), ['run_code'])
+  })
+}
+```
+
+- `test(name, async () => {})` 定义具名场景。等待异步操作完成，断言失败时抛错。只启动宿主、打开页面或打印观察值都不能证明功能生效。
+- `browser` 是 Playwright `Browser`。直接操作页面时从函数参数中另取 `url`，用 `page.goto(url)` 进入隔离宿主。`url` 含临时认证令牌，禁止写入日志、断言信息或报告。`port` 为宿主端口。浏览器由验证器管理。失败时保留页面以便自动截图。
+- `conversation(browser, options?)` 通过浏览器创建会话，与本地模拟模型交互一轮，返回模型收到的请求体，可检查 `system`、`messages` 和 `tools`。同一组合内复用一个页面，每次新建会话。可按显示名指定 `preset`，或用 `beforeSend`、`afterReply` 异步回调在发送前、回复后操作 `{ page, input }`。
+- `workspace` 是临时 Git 工作区的绝对路径。只在临时环境构造输入，例如为仓库配置合成 remote，断言会话页链接指向预期地址，无需访问外站。
+
+## 判读结果
+
+组合串行执行。组合内首次失败就停止该组合，清理后继续下一组；隔离或清理失败时终止整轮。失败诊断保存在 `${XDG_CACHE_HOME:-$HOME/.cache}/dsh-bundles/verify/`。
+
+| 结果 | 证据 |
+| --- | --- |
+| `passed` | 实际执行了场景且全部通过。结论限于该包、该宿主版本和已覆盖行为。 |
+| `failed` | 验证失败。根据诊断定位失败环节，不能仅凭失败推断版本不兼容。 |
+| `unverified` | 缺乏有效实测证据，包括零场景。排除阻塞后重跑。 |
+
+`0.4.0-alpha.1` 可能提示内置 HMR 等待 timer。验证器保留这条警告；它不阻止独立验证 bundle 行为。其他装配异常不能判通过。
+
+有失败或未验证时命令非零退出。`--plan`、源码核对和单测通过都不构成实测记录。命令不会写入 `dsh.verified`；需要记录时，按[维护流程](<bundle-maintenance.md#更新维护记录>)手工更新并同步文档。

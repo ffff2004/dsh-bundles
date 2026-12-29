@@ -64,7 +64,7 @@ Cordis 单独按共享实例处理。上游未覆盖的外部 bundle 用法经�
 ## 源码检查边界
 
 - 检查 bundle 下全部 `.js` / `.mjs` / `.cjs`，包括裸 import、跨行 import、named/star re-export、字面量动态 `import('pkg/subpath')`，以及未被局部绑定遮蔽的 `require('pkg')`。scoped/unscoped 子路径归一化到包名；Node builtins、相对路径、URL、`#imports` 和包自引用不视为外部 npm 依赖。测试文件不参与宿主导出分类，其语法由 ESLint 检查。
-- 仅 bundle 根 `test/`、`tests/`、`__tests__/`（含其中子目录）及根 `*.test.js/mjs/cjs` 可使用 devDependencies。其它位置（包括 `src/tests/`、`src/__tests__/`、`src/*.test.*` 与非测试名自检脚本）按生产源码处理。现成 ESLint 规则、声明补洞与语义 import collector 共用 `isTestFile` 分类，不各自维护 glob。peer 使用量只计生产 import；仅测试的宿主模块保持 dev-only。
+- 仅 bundle 根 `test/`、`tests/`、`__tests__/`（含其中子目录）、根 `*.test.js/mjs/cjs` 和根 `verify.mjs` 可使用 devDependencies。其它位置（包括 `src/tests/`、`src/__tests__/`、`src/*.test.*` 与非测试名自检脚本）按生产源码处理。现成 ESLint 规则、声明补洞与语义 import collector 共用 `isTestFile` 分类，不各自维护 glob。生产源码不能相对引用测试位置。维护中的包须提供[实测入口](<bundle-verification.md#编写场景>) `verify.mjs`，无需加入发布 `files`。peer 使用量只计生产 import；仅测试的宿主模块保持 dev-only。
 - 浏览器 `factory(require)` 的局部 loader 不是 Node require。现有 client 中的 React 由宿主 ModuleLoader 提供，不因此追加 npm runtime peer。
 - 非字面量动态加载、`createRequire`/`require.resolve` 的别名或包装、模板字面量、YAML 内嵌 JavaScript、客户端 loader/服务名注入不做依赖推导；修改这些加载路径时需人工核查。不分析 TypeScript/JSX。
 

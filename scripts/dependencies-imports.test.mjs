@@ -50,6 +50,7 @@ const paths = [
   ['src/test/probe.js', false], ['src/tests/probe.js', false],
   ['src/__tests__/probe.mjs', false], ['src/probe.test.js', false],
   ['src/probe.test.mjs', false], ['src/probe.test.cjs', false],
+  ['verify.mjs', true], ['src/verify.mjs', false], ['verify.js', false], ['verify.cjs', false],
   ['check.mjs', false],
 ]
 for (const allowed of [true, false]) {

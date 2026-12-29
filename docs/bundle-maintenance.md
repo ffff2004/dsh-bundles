@@ -28,7 +28,7 @@ pnpm check:dsh --target --bundle lean-preset    # 也可将 --target 换为 --ta
 
 默认从 `~/repos/deepseek-harness` 读取 Git 对象，可用 `--dsh-repo` 指定目录。命令不联网、不切换工作树，缺少 tag 或对象会报错。`--bundle` 可用短包名、完整包名或源码目录。弃用包也按冻结基准检查，但不核对历史 `reference.md` 的源码路径。`--target` 和 `--tag` 只评估目标版本，不更新基准。批量迁移评估跳过弃用包并报告数量；显式指定 `--bundle` 时仍可评估弃用包。`pnpm check` 只运行临时仓库测试，不要求上游 checkout。
 
-[检查器](<../scripts/check-dsh.mjs>)比对已记录 tag 的提交、依赖策略快照和运行时导出分类、宿主范围、DSH 和 Cordis 依赖版本、patch 中静态 DSH 插件的包名，以及 `reference.md` 行内代码中以 `packages/`、`apps/`、`scripts/` 或 `vendor/` 开头的路径。诊断汇总后以非零状态退出。迁移评估也会报告旧版本声明，需结合缺包和路径变化判断工作量。子路径导出、符号语义、动态装配和实际运行仍需人工验证。
+[检查器](<../scripts/check-dsh.mjs>)比对已记录 tag 的提交、依赖策略快照和运行时导出分类、宿主范围、DSH 和 Cordis 依赖版本、patch 中静态 DSH 插件的包名，以及 `reference.md` 行内代码中以 `packages/`、`apps/`、`scripts/` 或 `vendor/` 开头的路径。诊断汇总后以非零状态退出。迁移评估也会报告旧版本声明，需结合缺包和路径变化判断工作量。子路径导出和符号语义仍需人工核对。验证动态装配和实际行为时，按[真实宿主验证](<bundle-verification.md>)运行 `pnpm verify:dsh`；迁移后用 `--target --include-min` 检查根基线与各包保留的下限。
 
 ## 新建 bundle
 
@@ -42,11 +42,11 @@ pnpm new:bundle example --dir example-source --client \
 
 默认目录名与短包名相同，省略 `--client` 只生成 Host 入口。默认无需 DSH checkout。可用 `--tag` 和 `--engines` 分别覆盖基准和范围，范围须包含所选版本。其他 tag 从 `~/repos/deepseek-harness` 解析。显式传入 `--dsh-repo` 时始终核对本地 tag。若选用尚无策略快照的 tag，创建后需运行 `pnpm sync:dsh-policy`。已有目录或重名包不会被覆盖。
 
-脚手架生成初始版本 `0.0.0`、空实测记录、入口、patch、locale、测试和文档，并执行文档同步。它不安装依赖或创建 changeset。实现功能后补齐行为测试、用户说明和基准源码依据，运行 `pnpm install` 更新共享锁文件，再运行 `pnpm check`；发布前按 [Changesets 约定](<../.changeset/README.md>) 声明首次升级。
+脚手架生成初始版本 `0.0.0`、空实测记录、入口、patch、locale、测试和文档，并执行文档同步。它不安装依赖或创建 changeset。实现功能后补齐行为测试、[实测场景](<bundle-verification.md#编写场景>)、用户说明和基准源码依据，运行 `pnpm install` 更新共享锁文件，再运行 `pnpm check`；发布前按 [Changesets 约定](<../.changeset/README.md>) 声明首次升级。
 
 ## 更新维护记录
 
-1. 建立 `maintenance.yaml`。维护中示例：[github-link](<../github-link/maintenance.yaml>)。无论维护状态，`dsh.reference.tag`（`dsh-v<版本>`）就是实现与单元测试基准；`commit` 是该 tag 对应的完整 DSH 源码 SHA。`dsh.verified` 只列实际运行验证过的 DSH 版本，按实测时间从早到晚排列；重复验证同一版本时将它移到末尾，没有记录写 `[]`。升级基准不自动增加实测记录。
+1. 建立 `maintenance.yaml`。维护中示例：[github-link](<../github-link/maintenance.yaml>)。无论维护状态，`dsh.reference.tag`（`dsh-v<版本>`）就是实现与单元测试基准；`commit` 是该 tag 对应的完整 DSH 源码 SHA。`dsh.verified` 只列实际运行验证过的 DSH 版本，按实测时间从早到晚排列；重复验证同一版本时将它移到末尾，没有记录写 `[]`。升级基准或运行 `pnpm verify:dsh` 都不会自动增加记录。按[实测结果](<bundle-verification.md#判读结果>)逐包核对后，只录入通过的实际版本号（不带 `dsh-v`）。
 2. 在 `locale/zh.json` 的 `meta.description` 写面向用户的单行纯文本简介，不使用 Markdown 或表格分隔符。用 `exports["./locale/*.json"]` 导出语言文件。[市场生成器](https://github.com/deepseek-ai/deepseek-harness/blob/687f282e8625c6b8d11ff58211a90524be2e4317/apps/plugin-market-generator/src/metadata.ts) 通过 `locale/en.json` 定位语言目录，英文简介由该文件或 `package.json` 的 `description` 提供。修改市场文案时按 [Changesets 约定](<../.changeset/README.md>) 提交变更说明。
 3. 按下面的模板放置同步标记。执行 `pnpm sync:docs`，连同源数据提交生成结果。`pnpm lint` 只检查，不改文件。
 

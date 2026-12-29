@@ -43,8 +43,12 @@
     return typeof view?.authPath === 'string' && view.authPath.length > 0 ? view.authPath : AUTH_PATH
   }
 
-  /** Percentages at or below this remain readable but turn warning-colored. */
-  const LOW_REMAINING_PERCENT = 10
+  /** Use the displayed percentage for both the input bar and settings. */
+  function remainingColor(percent) {
+    if (percent <= 15) return 'var(--dsw-alias-state-error-primary)'
+    if (percent <= 30) return 'var(--dsw-alias-state-warn-primary)'
+    return undefined
+  }
 
   /** Credits expiring inside this horizon get warning-colored expiry text. */
   const EXPIRING_SOON_MS = 7 * 24 * 60 * 60 * 1000
@@ -277,9 +281,6 @@
     height: 100%;
     background: var(--dsw-alias-brand-primary);
     border-radius: inherit;
-  }
-  .dsh-codex-quota-progress[data-warn='true'] .dsh-codex-quota-progress-fill {
-    background: var(--dsw-alias-state-warn-primary);
   }
   .dsh-codex-quota-reset {
     flex: none;
@@ -598,7 +599,6 @@
       padding:3px; font:inherit; color:inherit; cursor:pointer; white-space:pre }
     .dsh-codex-bar svg { display:block }
     .dsh-codex-bar button:hover { color:var(--dsw-alias-label-primary) }
-    .dsh-codex-bar .dsh-codex-quota-warn { color:var(--dsw-alias-state-warn-primary) }
     @media (prefers-reduced-motion:no-preference) {
       .dsh-codex-bar button:disabled svg { animation:dsh-codex-spin 1s linear infinite }
     }
@@ -726,7 +726,7 @@
             windows.length ? windows.map((win, i) => {
               const percent = remainingPercentOf(win)
               return h(React.Fragment, { key: i }, i ? ', ' : '', windowLabel(win.limitSeconds, compact), ' ',
-                h('span', { className: withWarn('', percent <= LOW_REMAINING_PERCENT) }, `${percent}%`))
+                h('span', { style: { color: remainingColor(percent) } }, `${percent}%`))
             }) : busy ? '…' : '--'),
         )
       }
@@ -821,13 +821,13 @@
         const renderWindow = (window, index) => {
           const remaining = remainingPercentOf(window)
           const used = 100 - remaining
-          const low = remaining <= LOW_REMAINING_PERCENT
+          const color = remainingColor(remaining)
           const remainingLabel = t('remainingPercent', { percent: remaining })
           return h(
             'div',
             { key: `${index}-${window.limitSeconds ?? 'window'}`, className: 'dsh-codex-quota-window' },
             h('span', { className: 'dsh-codex-quota-window-label' }, windowLabel(window.limitSeconds, t)),
-            h('span', { className: withWarn('dsh-codex-quota-window-remaining', low) }, remainingLabel),
+            h('span', { className: 'dsh-codex-quota-window-remaining', style: { color } }, remainingLabel),
             h(
               'div',
               {
@@ -837,9 +837,8 @@
                 'aria-valuemax': 100,
                 'aria-valuenow': used,
                 'aria-label': remainingLabel,
-                'data-warn': low ? 'true' : undefined,
               },
-              h('span', { className: 'dsh-codex-quota-progress-fill', style: { width: `${used}%` } }),
+              h('span', { className: 'dsh-codex-quota-progress-fill', style: { width: `${used}%`, backgroundColor: color } }),
             ),
             h(
               'span',
@@ -1114,6 +1113,7 @@
           formatInstant,
           decorateCredits,
           remainingPercentOf,
+          remainingColor,
           outcomeText,
           consumePayload,
           authPathOf,

@@ -147,6 +147,12 @@ test('remainingPercentOf rounds and clamps the remaining percentage', () => {
   assert.equal(100 - api.remainingPercentOf({ remainingPercent: 89.6 }), 10)
 })
 
+test('remaining quota uses inclusive warning and danger thresholds', () => {
+  for (const percent of [0, 15]) assert.equal(api.remainingColor(percent), 'var(--dsw-alias-state-error-primary)')
+  for (const percent of [16, 30]) assert.equal(api.remainingColor(percent), 'var(--dsw-alias-state-warn-primary)')
+  assert.equal(api.remainingColor(31), undefined)
+})
+
 test('outcomeText covers every outcome with non-empty copy', () => {
   assert.equal(api.outcomeText('reset', 2), '已重置 2 个窗口')
   assert.equal(api.outcomeText('reset'), '已重置')

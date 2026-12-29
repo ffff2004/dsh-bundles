@@ -17,13 +17,34 @@ let browser, child, model, url, log = '', consoleLog = ''
 const env = { ...process.env }
 const record = chunk => { log = (log + chunk).slice(-65536) }
 
-async function boot() {
+async function stopHost() {
+  if (child && child.exitCode === null && !child.signalCode) {
+    const exited = once(child, 'exit')
+    child.kill('SIGTERM')
+    await exited
+  }
+  await model?.close()
+  model = undefined
+}
+
+async function restart(patch) {
+  await stopHost()
+  url = undefined
+  log = ''
+  await boot(patch)
+}
+
+async function boot(patch) {
   if (Object.keys(networkInterfaces()).join() !== 'lo') {
     result.fatal = true
     throw Error('Expected loopback only')
   }
   execFileSync('git', ['init', '-q', workspace])
   model = await startModel({ home, dshHome: env.DSH_HOME, workspace, env, port, getUrl: () => url })
+  if (patch) {
+    const file = join(env.DSH_HOME, 'profiles/web/cordis.patch.yml')
+    writeFileSync(file, patch({ baseUrl: env.DEEPSEEK_BASE_URL }))
+  }
   const config = execFileSync(bin, ['web', '--dump-config'], { env, encoding: 'utf8', timeout: 20000 })
   if (!config.split('\n').includes('# == ' + name)) throw Error('Missing bundle in effective web configuration: ' + name)
   child = spawn(bin, ['web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], { cwd: workspace, env })
@@ -72,7 +93,7 @@ try {
   const report = await measure('scenarios', async () => {
     const { default: verify } = await import(scenario)
     return scenarios(verify, {
-      workspace, port, url, conversation: model.conversation,
+      workspace, port, url, restart, conversation: options => model.conversation(options),
       webConversation: options => model.webConversation(browser, options),
     }, executablePath ? getBrowser : undefined)
   })
@@ -89,12 +110,7 @@ try {
   if (page) await page.screenshot({ path: 'failure.png', timeout: 3000 }).catch(() => {})
   try {
     await browser?.close()
-    if (child && child.exitCode === null && !child.signalCode) {
-      const exited = once(child, 'exit')
-      child.kill('SIGTERM')
-      await exited
-    }
-    await model?.close()
+    await stopHost()
   } catch (error) { result.cleanupError = error.message }
   result.browserStarted = Boolean(browser)
   timings.cleanup = Math.round(performance.now() - start)

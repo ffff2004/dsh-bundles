@@ -19,7 +19,7 @@ pnpm verify:dsh --target --include-min
 
 - 默认验证全部 `active` 包，各用自己 `maintenance.yaml` 中的 `dsh.reference.tag`。重复 `--bundle` 可选多个包，同 `check:dsh` 支持短包名、完整包名或源码目录；显式选择弃用包会报错。
 - `--target` 用根 `dsh.yaml` 的基线替代各包基准。也可改用一个或多个 `--tag dsh-v<精确版本>`，每个包都跑每个指定版本。两种方式互斥。
-- `--no-browser` 不准备或启动 Chromium，只验证非浏览器场景。报告中的 `omitted` 列出排除的场景；`passed` 只代表本次范围，不包括被排除的 UI 行为。仅有浏览器场景的包（如 `github-link`、`codex-live`）返回 `unverified`，命令非零退出。完整回归不加此参数。
+- `--no-browser` 不准备或启动 Chromium，只验证非浏览器场景。报告中的 `omitted` 列出排除的场景；`passed` 只代表本次范围，不包括被排除的 UI 行为。仅有浏览器场景的包（如 `github-link`）返回 `unverified`，命令非零退出。完整回归不加此参数。
 - `--jobs <正整数>` 限制同时运行的组合数，默认取可用 CPU 并行度与 5 的较小值。组合内场景仍串行执行。
 - `--include-min` 在上述选择上为每个包追加自身 `engines.dsh` 下限，按包去重。下限由 SemVer 范围计算，不保证该版本已发布。
 
@@ -59,7 +59,9 @@ export default async function verify({ test, conversation }) {
 ```
 
 - `test(name, async () => {})` 定义具名场景。等待异步操作完成，断言失败时抛错。只启动宿主、打开页面或打印观察值都不能证明功能生效。
-- `conversation(options?)` 用真实 Web 宿主的 Gateway 创建新会话、发送消息并等待回合结束，确认模拟回复后返回模型收到的请求体。`preset` 使用预设 ID 而非显示名；`beforePrompt({ listSkills })` 可在发送前查询当前会话的可调用技能。此路径不验证菜单、补全或消息渲染。
+- `conversation(options?)` 用真实 Web 宿主的 Gateway 创建新会话、发送消息并等待回合结束，确认模拟回复后返回模型收到的请求体。`preset` 使用预设 ID 而非显示名。`model: { provider, model }` 可在发送前选择已注册的模型。
+  `beforePrompt({ listSkills })` 可在发送前查询当前会话的可调用技能。此路径不验证菜单、补全或消息渲染。
+- `restart(({ baseUrl }) => patch)` 用返回的配置文本替换临时 Web profile 的 `cordis.patch.yml` 并重启宿主。`baseUrl` 指向本轮本地模拟服务，支持 Messages 和 Responses。重启保留工作区和会话，旧启动链接失效，请把使用初始 `url` 的浏览器场景放在重启前。
 - `browserTest(name, async browser => {})` 用于必须观察 UI 的行为。回调收到 Playwright `Browser`，可从验证入口另取 `url`，用 `page.goto(url)` 进入隔离宿主。`url` 含临时认证令牌，禁止写入日志、断言信息或报告。浏览器由验证器管理。失败时保留页面以便自动截图。
 - `webConversation(options?)` 仅在 `browserTest` 内使用。通过页面与模拟模型交互，复用页面并新建会话；`beforeSend`、`afterReply` 回调可操作 `{ page, input }`。例如 `skill-name-mapping` 分别用 `conversation` 验证两个技能目录、用 `webConversation` 验证真实补全。
 - `workspace` 是临时 Git 工作区的绝对路径。只在临时环境构造输入，例如为仓库配置合成 remote，断言会话页链接指向预期地址，无需访问外站。

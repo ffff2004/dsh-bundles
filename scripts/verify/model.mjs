@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
-import { text } from 'node:stream/consumers'
+import { buffer } from 'node:stream/consumers'
+import * as zlib from 'node:zlib'
 
 // DeepSeek uses the streaming Messages protocol for both chat and auxiliary requests.
 function reply(model, text) {
@@ -12,6 +13,20 @@ function reply(model, text) {
     { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 1 } },
     { type: 'message_stop' },
   ].map(event => `data: ${JSON.stringify(event)}\n\n`).join('')
+}
+
+function responsesReply(model, text) {
+  const item = { type: 'message', id: 'msg_verify', role: 'assistant', content: [] }
+  const part = { type: 'output_text', text, annotations: [] }
+  const response = { id: 'resp_verify', model, status: 'in_progress', output: [] }
+  return [
+    { type: 'response.created', response },
+    { type: 'response.output_item.added', output_index: 0, item },
+    { type: 'response.content_part.added', output_index: 0, content_index: 0, part: { ...part, text: '' } },
+    { type: 'response.output_text.delta', output_index: 0, content_index: 0, delta: text },
+    { type: 'response.output_item.done', output_index: 0, item: { ...item, content: [part] } },
+    { type: 'response.completed', response: { ...response, status: 'completed' } },
+  ].map(event => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('')
 }
 
 async function openWorkspace(page, workspace) {
@@ -28,18 +43,22 @@ async function openWorkspace(page, workspace) {
 export async function startModel({ workspace, env, getUrl }) {
   const turns = new Map()
   const server = createServer(async (request, response) => {
-    if (request.method !== 'POST' || !request.url.endsWith('/messages')) {
+    const responses = request.url.endsWith('/responses')
+    if (request.method !== 'POST' || !(responses || request.url.endsWith('/messages'))) {
       response.writeHead(404).end()
       return
     }
     try {
-      const body = JSON.parse(await text(request))
+      const raw = await buffer(request)
+      const body = JSON.parse(request.headers['content-encoding'] === 'zstd' ? zlib.zstdDecompressSync(raw) : raw)
+      const messages = responses ? body.input : body.messages
       // Session titles also include the user prompt. Only the agent gets tool schemas.
-      const turn = body.tools?.length && body.messages.flatMap(message => message.content)
-        .map(block => turns.get(block.text)).find(Boolean)
+      const hasTools = body.tools?.length || (responses && messages.some(item => item.tools?.length))
+      const turn = hasTools && messages.flatMap(message => message.content ?? [])
+        .map(block => turns.get(block.text ?? block)).find(Boolean)
       if (turn) turn.request = body
       response.writeHead(200, { 'content-type': 'text/event-stream' })
-      response.end(reply(body.model, turn ? turn.reply : 'Verification'))
+      response.end((responses ? responsesReply : reply)(body.model, turn ? turn.reply : 'Verification'))
     } catch {
       response.writeHead(400).end()
     }
@@ -51,7 +70,7 @@ export async function startModel({ workspace, env, getUrl }) {
 
   // Exchange the isolated Web launch URL once. Keep its cookie inside this worker.
   let cookie
-  async function conversation({ preset, beforePrompt } = {}) {
+  async function conversation({ preset, model, beforePrompt } = {}) {
     const url = new URL(getUrl())
     const signal = AbortSignal.timeout(15000)
     if (!cookie) {
@@ -74,6 +93,7 @@ export async function startModel({ workspace, env, getUrl }) {
     const session = await call('session/create', { cwd: workspace, agentPreset: preset })
     if (!session.sessionId || (preset && session.agentPreset !== preset)) throw Error('Session or preset not confirmed')
     const { sessionId } = session
+    if (model) await call('session/selectModel', { sessionId, ...model })
     await beforePrompt?.({ listSkills: async () => (await call('skills/list', { sessionId })).skills })
     return capture(async (prompt, turn) => {
       const { accepted } = await call('session/prompt', { requestId: randomUUID(), sessionId, mode: 'queue', content: [{ type: 'text', text: prompt }] })

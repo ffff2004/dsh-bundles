@@ -103,6 +103,7 @@ function files({ short, name, dir, tag, commit, engines, client, zh, en }) {
     'maintenance.yaml': stringify({ status: 'active', dsh: { reference: { tag, commit }, verified: [] } }),
     'cordis.patch.yml': stringify([{ insert: [{ id: short, name }] }]),
     'index.js': `export const inject = []\n\nexport function apply(ctx) {\n  // TODO: implement the Host plugin.\n}\n`,
+    'verify.mjs': 'export default async function verify() {}\n',
     'index.test.js': `import assert from 'node:assert/strict'
 import test from 'node:test'
 import { apply } from './index.js'

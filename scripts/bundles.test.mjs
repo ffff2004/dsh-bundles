@@ -28,6 +28,8 @@ function fixture(t, changes = {}, files = {}) {
   for (const [file, text] of Object.entries({
     'package.json': JSON.stringify(manifest),
     'README.md': '# Fixture',
+    'maintenance.yaml': 'status: active',
+    'verify.mjs': "import './not-runtime.mjs'",
     'main.js': `export * from './lib/plugin.mjs'
       function factory(require) { require('./host-loader') }
       throw new Error('must not run')`,
@@ -75,6 +77,22 @@ test('reports manifest drift, missing README and a tests directory with no disco
     repository: { directory: 'plugin' }, homepage: 'https://example.org',
   }, { 'README.md': null, 'test/check.cjs': null, 'tests/helper.js': '' }),
   /version/u, /private/u, /scripts.test/u, /repository.directory/u, /homepage/u, /README.md/u, /discoverable/u)
+})
+
+test('requires a root verify.mjs only for active bundles, outside the distribution files list', t => {
+  check(fixture(t, {}, { 'verify.mjs': null, 'lib/verify.mjs': '' }), /active bundle: missing file verify\.mjs/u)
+  check(fixture(t, {}, { 'maintenance.yaml': 'status: deprecated', 'verify.mjs': null }))
+})
+
+test('production references cannot load tests, even through a symlink or without a files list', t => {
+  const root = fixture(t, { files: undefined }, {
+    'main.js': `import './verify.mjs'; export * from './unit.test.js'; require('./test/check.cjs'); import('./alias.mjs'); require('./link.test.js')`,
+    'unit.test.js': '',
+  })
+  symlinkSync('verify.mjs', join(root, 'source/alias.mjs'))
+  symlinkSync('main.js', join(root, 'source/link.test.js'))
+  check(root, /verify\.mjs.*cannot import test/u, /unit\.test\.js.*cannot import test/u,
+    /check\.cjs.*cannot import test/u, /alias\.mjs.*cannot import test/u, /link\.test\.js.*cannot import test/u)
 })
 
 test('requires patch declaration, patch file and nonempty exports', t => {

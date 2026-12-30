@@ -23,6 +23,12 @@
 
 pi-ai 原本将请求的 `sessionId` 用作 `prompt_cache_key`，相当于按会话分组。根据上述 OpenAI API 文档，GPT-5.6+ 自动处理缓存路由，key 主要用于分开缓存核算；本部署没有这种隔离需求，因此省略 key，避免不必要的会话级分组，可能有利于跨 session 复用相同前缀。
 
+## Codex 云端搜索
+
+在「插件 → 已安装 → OpenAI Codex (live) → 设置」选择**关闭**（默认）、**缓存搜索**（仅搜索 OpenAI 的缓存）或**实时搜索**（允许联网）。保存后对已有会话的下一次请求生效，不读取 Codex CLI 的 `config.toml`。
+
+只有 `models_cache.json` 中声明了 `web_search_tool_type` 的模型才会获得托管搜索工具。模型自行决定是否搜索，搜索过程不单独展示。此选项不限制 DSH 的 `web_search`、`web_fetch` 或其他组件已提供的托管搜索工具。
+
 ## 输入栏与设置页：Codex 额度
 
 选中本插件的模型时，模型选择器左侧显示各窗口的**剩余额度**（例如 `5h 80%, 7d 65%`）。输入栏和设置页按显示的剩余百分比提醒：16%–30% 显示橙色，≤15% 显示红色。悬停查看距离重置的时间，点击数字打开「设置 → Codex 额度」，点击刷新图标立即获取最新数据。`…` 表示加载中，`--` 表示暂无数据或读取失败。
@@ -62,6 +68,7 @@ Browser half 注册 `settings.section`（`id: codex-quota`、`order: -5`，紧�
 
 | 字段 | 默认 | 说明 |
 |---|---|---|
+| `webSearch` | `disabled` | 云端搜索：`disabled`、`cached` 或 `live` |
 | `route` | `codex-live` | route key；不能与其它 adapter 冲突（`openai-codex` 属于 `llm-pi-ai`） |
 | `displayName` | `OpenAI Codex (live)` | 选择器与 Models 页显示名 |
 | `codexHome` | `$CODEX_HOME` → `~/.codex` | codex 状态目录 |

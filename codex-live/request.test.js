@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { withoutPromptCacheKey } from './prompt-cache.js'
+import { requestOptions } from './request.js'
 
 test('removes only the body key and preserves session and request options', async () => {
   const options = { sessionId: 'session-123', cacheRetention: 'long', signal: new AbortController().signal }
-  const wrapped = withoutPromptCacheKey(options)
+  const wrapped = requestOptions(options)
   const body = { prompt_cache_key: 'session-123', model: 'gpt-5.6', input: [] }
 
   assert.equal(wrapped.sessionId, options.sessionId)
@@ -17,7 +17,7 @@ test('removes only the body key and preserves session and request options', asyn
 })
 
 test('supports missing options without disabling caching', async () => {
-  const wrapped = withoutPromptCacheKey()
+  const wrapped = requestOptions()
   assert.equal(Object.hasOwn(wrapped, 'cacheRetention'), false)
   assert.deepEqual(await wrapped.onPayload({ input: [] }, {}), { input: [] })
 })
@@ -25,7 +25,7 @@ test('supports missing options without disabling caching', async () => {
 test('runs a mutating callback before removing the key', async () => {
   const model = { id: 'gpt-5.6' }
   const body = { prompt_cache_key: 'original' }
-  const wrapped = withoutPromptCacheKey({
+  const wrapped = requestOptions({
     onPayload(payload, receivedModel) {
       assert.equal(receivedModel, model)
       payload.prompt_cache_key = 'overridden'
@@ -38,14 +38,20 @@ test('runs a mutating callback before removing the key', async () => {
 
 test('uses an async callback replacement and removes its key', async () => {
   const replacement = { prompt_cache_key: 'replacement', input: ['updated'] }
-  const wrapped = withoutPromptCacheKey({ onPayload: async () => replacement })
+  const wrapped = requestOptions({ onPayload: async () => replacement })
 
   assert.deepEqual(await wrapped.onPayload({ prompt_cache_key: 'original' }, {}), { input: ['updated'] })
 })
 
 test('propagates callback failures', async () => {
   const error = new Error('callback failed')
-  const wrapped = withoutPromptCacheKey({ onPayload: async () => { throw error } })
+  const wrapped = requestOptions({ onPayload: async () => { throw error } })
 
   await assert.rejects(wrapped.onPayload({}, {}), candidate => candidate === error)
+})
+
+test('an existing hosted search policy in a replacement payload takes precedence', async () => {
+  const tools = [{ type: 'web_search', external_web_access: false }]
+  const request = requestOptions({ onPayload: async () => ({ tools }) }, 'live')
+  assert.deepEqual(await request.onPayload({}), { tools: [{ type: 'web_search', external_web_access: false }] })
 })

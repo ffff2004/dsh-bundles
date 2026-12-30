@@ -49,7 +49,7 @@ import { getBuiltinModels } from '@earendil-works/pi-ai/providers/all'
 import z from '@deepseek-ai/schemastery'
 
 import { AUTH_FILE, authFileDisplayPath, readCodexAuth } from './auth.js'
-import { withoutPromptCacheKey } from './prompt-cache.js'
+import { requestOptions } from './request.js'
 import { createQuotaService } from './quota.js'
 import { quotaRoutes } from './routes.js'
 
@@ -90,6 +90,8 @@ export const CONSUME_PATH = '/api/codex-live/quota/consume'
 
 /** Runtime schema for the row's `config`. */
 export const Config = z.object({
+  /** Hosted search, read at request time for existing sessions too. */
+  webSearch: z.union(['disabled', 'cached', 'live']).default('disabled').volatile(),
   /** Route key every request and every selector names; must not collide with another adapter's. */
   route: z.string().default('codex-live'),
   /** Label shown by selectors and the Models page. */
@@ -181,6 +183,7 @@ export function apply(ctx, config) {
   }
 
   /** Immutable per-rebuild state, and the profile map whose identity is the adapter's change signal. */
+  let searchable = new Set()
   let current = { models: [], signature: '', notes: [] }
   let profiles
   let handle
@@ -267,6 +270,10 @@ export function apply(ctx, config) {
   const refresh = async (reason) => {
     const cache = await readCache()
     const next = buildModels(cache)
+    // A capability-only change must reach existing sessions even if the picker is unchanged.
+    searchable = new Set(Array.isArray(cache?.models)
+      ? cache.models.filter(entry => entry?.web_search_tool_type).map(entry => entry.slug)
+      : [])
     const signature = signatureOf(next.models)
     if (signature === current.signature) return false
     current = { models: next.models, notes: next.notes, signature }
@@ -299,6 +306,9 @@ export function apply(ctx, config) {
     }
   }
 
+  const optionsFor = (model, options) => requestOptions(options,
+    searchable.has(model.id) ? config.webSearch.get() : 'disabled')
+
   const provider = {
     id: route,
     name: config.displayName,
@@ -324,8 +334,8 @@ export function apply(ctx, config) {
       },
     },
     getModels: () => current.models,
-    stream: (model, context, options) => api.stream(model, context, withoutPromptCacheKey(options)),
-    streamSimple: (model, context, options) => api.streamSimple(model, context, withoutPromptCacheKey(options)),
+    stream: (model, context, options) => api.stream(model, context, optionsFor(model, options)),
+    streamSimple: (model, context, options) => api.streamSimple(model, context, optionsFor(model, options)),
   }
 
   profiles = new Map([[route, profileFor(current.models)]])

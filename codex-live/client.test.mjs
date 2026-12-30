@@ -174,7 +174,7 @@ function apply(services) {
   let dictionaries
   const ctx = {
     get(key) { return services?.[key] },
-    inject(_keys, callback) { if (services) callback({ ...ctx, ...services }) },
+    inject(keys, callback) { if (keys.every(key => services?.[key])) callback({ ...ctx, ...services }) },
     effect(factory) { return factory() },
     locale: {
       register(ns, dicts) { dictionaries = { ns, dicts }; return () => {} },

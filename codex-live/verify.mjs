@@ -33,6 +33,25 @@ export default async function verify({ browserTest, url, webConversation }) {
     await page.close()
   })
 
+  await browserTest('Codex cloud search persists a mode change from plugin settings', async browser => {
+    const page = await browser.newPage({ locale: 'en-US' })
+    await page.goto(url)
+    async function open() {
+      await page.getByRole('button', { name: 'Plugins', exact: true }).click()
+      await page.getByText('OpenAI Codex (live)', { exact: true }).first().click()
+      const mode = page.getByRole('combobox', { name: 'Codex cloud search' })
+      await mode.waitFor()
+      return mode
+    }
+    const mode = await open()
+    assert.equal(await mode.inputValue(), 'disabled')
+    await mode.selectOption('cached')
+    await page.waitForFunction(() => document.querySelector('select:enabled option[value="cached"]:checked'))
+    await page.reload()
+    assert.equal(await (await open()).inputValue(), 'cached')
+    await page.close()
+  })
+
   await browserTest('Codex quota opens from the input bar', async browser => {
     // Match the isolated model provider; no real Codex credential or upstream calls.
     browser.once('context', context => {

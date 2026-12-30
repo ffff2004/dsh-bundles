@@ -63,6 +63,11 @@
 
   /** Simplified Chinese dictionary (the key-set source of truth). */
   const zh = {
+    'search': 'Codex 云端搜索',
+    'disabled': '关闭',
+    'cached': '缓存搜索（不实时联网）',
+    'live': '实时搜索（允许联网）',
+    'searchError': '未能保存搜索设置，请重试。',
     'nav': 'Codex 额度',
     'intro': '数据来自 Codex CLI 的登录凭据，只读展示',
     'refresh': '刷新',
@@ -115,6 +120,11 @@
 
   /** English dictionary, key-identical to the Chinese source of truth. */
   const en = {
+    'search': 'Codex cloud search',
+    'disabled': 'Off',
+    'cached': 'Cached search (no live access)',
+    'live': 'Live search (web access allowed)',
+    'searchError': 'Could not save search settings. Try again.',
     'nav': 'Codex quota',
     'intro': 'Data comes from the Codex CLI login credential and is read-only.',
     'refresh': 'Refresh',
@@ -626,6 +636,29 @@
       const { Modal, Button } = require('@deepseek-ai/dsh-client-ui-primitives')
       const h = React.createElement
 
+      function SearchSettings({ t, store }) {
+        const state = React.useSyncExternalStore(store.subscribe, store.snapshot)
+        const [status, setStatus] = React.useState('idle')
+        if (state.status !== 'ready') return null
+        async function change(event) {
+          setStatus('saving')
+          try {
+            setStatus(await store.save(event.target.value, state.revision) ? 'idle' : 'error')
+          } catch {
+            setStatus('error')
+          }
+        }
+        return h('div', null,
+          h('label', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' } },
+            t('search'),
+            h('select', { value: state.value.webSearch, disabled: !state.writable || status === 'saving', onChange: change,
+              style: { font: 'inherit', color: 'inherit', background: 'transparent', padding: '6px 10px', borderRadius: 8 } },
+            ...['disabled', 'cached', 'live'].map(value => h('option', { key: value, value }, t(value)))),
+          ),
+          status === 'error' && h('p', { role: 'alert' }, t('searchError')),
+        )
+      }
+
       // One snapshot per plugin activation. Closing settings must not cancel a bar refresh.
       function quotaStore() {
         const listeners = new Set()
@@ -1073,6 +1106,19 @@
         apply(ctx) {
           const t = ctx.locale.bind(NS)
           ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'codex-live: quota dictionaries')
+          ctx.inject(['configForms'], scope => {
+            const form = scope.configForms.get('codex-live')
+            const search = {
+              subscribe: notify => form.subscribe(notify),
+              snapshot: () => form.getSnapshot(),
+              save: (value, revision) => form.mutate([{ op: 'set', path: ['webSearch'], value }], revision),
+            }
+            scope.effect(() => scope.configForms.whileServed(['codex-live'], () =>
+              scope.slots.inject('plugins.bundle.config', () => scope.slots.register({
+                name: 'plugins.bundle.config', key: '@ffff2004-dsh-packages/codex-live', locale: NS,
+                inject: () => ({ store: search }),
+              }, SearchSettings))))
+          })
           const store = quotaStore()
           ctx.inject(['sessions', 'modelDirectories'], scope => {
             // Route discovery must not read credentials or query usage for other providers.

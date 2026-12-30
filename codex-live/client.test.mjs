@@ -169,16 +169,16 @@ test('the Chinese and English dictionaries have identical key sets', () => {
   assert.deepEqual(Object.keys(api.zh).sort(), Object.keys(api.en).sort())
 })
 
-function apply(services) {
+function apply(services, translate = key => key) {
   const slots = new Map()
   let dictionaries
   const ctx = {
     get(key) { return services?.[key] },
-    inject(_keys, callback) { if (services) callback({ ...ctx, ...services }) },
+    inject(keys, callback) { if (keys.every(key => services?.[key])) callback({ ...ctx, ...services }) },
     effect(factory) { return factory() },
     locale: {
       register(ns, dicts) { dictionaries = { ns, dicts }; return () => {} },
-      bind() { return key => key },
+      bind() { return translate },
       getSnapshot() { return { active: 'zh' } },
     },
     slots: {
@@ -189,6 +189,90 @@ function apply(services) {
   factory.apply(ctx)
   return { slots, dictionaries }
 }
+
+function searchCards() {
+  let definition
+  apply({ uiConversation: { events: { register(value) { definition = value } } } }, key => api.zh[key])
+  const contexts = new Map()
+  let seq = 0
+  return (data, location = { kind: 'unresolved' }) => {
+    const type = 'plugin:codex-live/search'
+    const event = { type, ignorable: true, seq: ++seq, time: seq * 100, data: { turn: 1, step: 2, ...data } }
+    const claim = definition.match[type](event)
+    if (!claim) return null
+    const { id, role } = claim
+    const match = { event, location }
+    let context = contexts.get(id)
+    if (!context) {
+      assert.equal(role, 'start')
+      context = { key: `${definition.kind}:${id}`, id, start: match, state: definition.start({}, match) }
+      contexts.set(id, context)
+    } else context.state = definition.update(context, match)
+    return definition.buildViewNode(context)
+  }
+}
+
+test('search snapshots update one native chat card with queries and sources, anchored at first sight', () => {
+  const render = searchCards()
+  const call = { callId: 'a', action: 'search', status: 'running' }
+  const first = render(call)
+  assert.equal(first.kind, 'tool-call')
+  assert.equal(first.target, 'chat')
+  assert.equal(first.data.root.phase, 'start')
+  const other = render({ ...call, callId: 'b' })
+  assert.notEqual(first.key, other.key)
+  const queries = ['news', 'weather']
+  const sources = [{ title: 'Forecast', url: 'https://example.org' }, { url: 'https://example.com' }]
+  const finished = render({ ...call, status: 'completed', queries, sources })
+  assert.equal(finished.key, first.key)
+  assert.equal(finished.anchorSeq, first.anchorSeq)
+  const { root } = finished.data
+  assert.equal(root.kind, 'tool-result')
+  assert.equal(root.name, 'Codex 搜索')
+  assert.equal(root.isError, false)
+  assert.equal(root.callTime, first.data.root.time)
+  assert.deepEqual(JSON.parse(root.call.argsRaw), { queries })
+  assert.equal(root.args.text('description'), 'news · weather')
+  assert.equal(root.content[0].text, 'Forecast — https://example.org\nhttps://example.com')
+})
+
+test('standalone snapshots preserve page actions and distinguish failure from interruption', () => {
+  const render = searchCards()
+  const url = 'https://example.org'
+  const failed = render({ callId: 'a', url, action: 'open_page', status: 'failed' }).data.root
+  assert.equal(failed.name, 'Codex 打开网页')
+  assert.equal(failed.isError, true)
+  assert.equal(failed.args.text('description'), url)
+  const stopped = render({ callId: 'b', url, action: 'find_in_page', pattern: 'abc', status: 'cancelled' }).data.root
+  assert.equal(stopped.name, 'Codex 页内查找')
+  assert.equal(stopped.error.code, 'interrupted')
+  assert.deepEqual(JSON.parse(stopped.call.argsRaw), { url, pattern: 'abc' })
+  const closed = { kind: 'step', step: { status: 'closed', end: { seq: 5, time: 500 } } }
+  const stale = render({ callId: 'c', action: 'search', status: 'running' }, closed).data.root
+  assert.equal(stale.error.code, 'interrupted')
+})
+
+test('native cards show ordered result text without altering raw snippets', () => {
+  const render = searchCards()
+  const text = 'Published: 2026-12-01; Crawled: today\n' + '正文'.repeat(12000)
+  const snippet = '\uE200cite\uE202turn0search0\uE201 [wordlim: 200] ' + text
+  const item = { title: 'Title', url: 'https://example.org', snippet }
+  for (const action of ['search', 'open_page', 'find_in_page']) {
+    const call = { action, callId: action, status: 'completed', results: [item, { snippet: 'Next' }, item] }
+    const output = render(call).data.root.content[0].text
+    const expected = [item.title, item.url, text].join('\n')
+    assert.equal(output, [expected, 'Next', expected].join('\n\n'))
+    assert.equal(item.snippet, snippet)
+  }
+  assert.deepEqual(render({ action: 'search', callId: 'empty', status: 'completed', results: [] }).data.root.content, [])
+})
+
+test('incompatible search records do not break conversation replay', () => {
+  const render = searchCards()
+  const call = { callId: 'a', action: 'search', status: 'completed' }
+  assert.equal(render({ ...call, sources: [null] }), null)
+  assert.equal(render({ ...call, queries: 'old' }), null)
+})
 
 test('apply registers the codex-quota section and both dictionaries', () => {
   const { slots, dictionaries } = apply()

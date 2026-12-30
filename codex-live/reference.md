@@ -6,6 +6,14 @@
 
 <!-- /sync:reference -->
 
+## 云端搜索
+
+通过 `plugins.bundle.config` 接入插件设置页。`packages/client/ui-settings/src/client/config-form.ts` 提供 `configForms`，按 Host 行 id 保存并校验修订号；`packages/settings/settings/src/schema.ts` 只投影 `.volatile()` 字段。请求发出前读取当前模式，模型能力单独更新，不依赖选择器签名。
+
+[search-observer.js](search-observer.js) 在 pi-ai `onProviderStreamEvent` 上按请求内的 `item.id` / `item_id` 关联调用。实测 `response.web_search_call.completed` 先于含查询的 `response.output_item.done`，所以等待后者再结算。启用搜索时向 `include` 追加 `web_search_call.results`，保留 `item.results` 原始数组，仅在客户端展示时清理片段中的内部引用和字数限制标记。旧记录回退到 `sources`，不要从回答引用反推搜索来源。
+
+展示用 `plugin:codex-live/search` 会话记录，每条都是可独立回放的快照，不产生模型 `tool-call`。升级宿主时核对 `packages/client/ui-chat/src/client/conversation-nodes/tool.ts` 的 `tool-call` 节点、`ui-tool` 对只读参数的访问及原生折叠行为。
+
 ## 模型路由（[index.js](index.js)）
 
 - `packages/llm/llm-pi-ai/src/adapter.ts` → `PiAiAdapter`：通过 `profiles` 读取动态模型表，调用 `resolveApiKey` 获取当前凭据。升级时核对 `streamSimple` 的调用链：删除 `prompt_cache_key` 依赖包装后的 pi-ai `onPayload`，不是 DSH 配置项。

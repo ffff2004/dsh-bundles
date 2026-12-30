@@ -25,9 +25,11 @@ pi-ai 原本将请求的 `sessionId` 用作 `prompt_cache_key`，相当于按会
 
 ## Codex 云端搜索
 
+每次云端搜索、打开网页或页内查找各显示一张 Codex 工具卡片。同次搜索的多个关键词保留在一张卡片中，折叠由 DSH 的「工作详情」设置控制。关键词、访问网址和服务端提供的来源会随会话保存。卡片只展示云端操作，不会再执行本地工具，也不代表一定实时联网。
+
 在「插件 → 已安装 → OpenAI Codex (live) → 设置」选择**关闭**（默认）、**缓存搜索**（仅搜索 OpenAI 的缓存）或**实时搜索**（允许联网）。保存后对已有会话的下一次请求生效，不读取 Codex CLI 的 `config.toml`。
 
-只有 `models_cache.json` 中声明了 `web_search_tool_type` 的模型才会获得托管搜索工具。模型自行决定是否搜索，搜索过程不单独展示。此选项不限制 DSH 的 `web_search`、`web_fetch` 或其他组件已提供的托管搜索工具。
+只有 `models_cache.json` 中声明了 `web_search_tool_type` 的模型才会获得托管搜索工具。模型自行决定是否搜索。此选项不限制 DSH 的 `web_search`、`web_fetch` 或其他组件已提供的托管搜索工具。
 
 ## 输入栏与设置页：Codex 额度
 

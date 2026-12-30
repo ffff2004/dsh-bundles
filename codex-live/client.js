@@ -61,8 +61,79 @@
   /** English month abbreviations for the cross-day form; fixed so formatting cannot drift with ICU data. */
   const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
+  // PartialArguments is not a browser platform module. Chat and the generic tool
+  // row need only a sealed argument view; the expanded body reads argsRaw.
+  function searchArguments(fields) {
+    const text = key => typeof fields[key] === 'string' ? fields[key] : undefined
+    return {
+      isSealed: true, closed: () => true,
+      has: key => Object.hasOwn(fields, key), complete: key => Object.hasOwn(fields, key),
+      value: key => fields[key], text,
+      textPrefix: (key, limit) => text(key)?.slice(0, limit),
+      stringExceeds: (key, limit) => text(key)?.length > limit,
+    }
+  }
+
+  function searchBlock(start, event, t) {
+    const { action, status, turn, step, callId, queries, url, pattern, sources } = event.data
+    const name = t({ search: 'searchCall', open_page: 'openPage', find_in_page: 'findInPage' }[action])
+    const description = queries?.join(' · ') || [pattern, url].filter(Boolean).join(' · ')
+    const fields = { ...queries && { queries }, ...pattern && { pattern }, ...url && { url } }
+    const argsRaw = JSON.stringify(fields)
+    const args = searchArguments({ description, ...fields })
+    const common = { name, callId, args, subCalls: [] }
+    const { location } = start
+    const end = location.kind === 'step' && location.step.status === 'closed'
+      ? location.step.end : location.turn?.status === 'closed' ? location.turn.end : undefined
+    if (status === 'running' && !end) {
+      return { ...common, phase: 'start', turn, step, argsRaw, time: start.event.time }
+    }
+    const { seq, time } = status === 'running' ? end : event
+    const lines = (sources ?? []).map(source => [source.title, source.url].filter(Boolean).join(' — '))
+    if (status === 'failed') lines.unshift(t('actionFailed'))
+    return {
+      ...common, kind: 'tool-result', seq, time, call: { name, argsRaw }, callTime: start.event.time,
+      content: lines.length ? [{ type: 'text', text: lines.join('\n') }] : [],
+      isError: status !== 'completed',
+      ...status === 'cancelled' || status === 'running' ? { error: { name: 'Interrupted', code: 'interrupted' } } : {},
+    }
+  }
+
+  // Restored plugin records are untyped and can outlive their writer.
+  function matchSearch({ ignorable, data }) {
+    if (!ignorable || typeof data?.callId !== 'string' || !data.callId
+      || !['search', 'open_page', 'find_in_page'].includes(data.action)
+      || !['running', 'completed', 'failed', 'cancelled'].includes(data.status)
+      || [data.url, data.pattern].some(value => value !== undefined && typeof value !== 'string')
+      || data.queries !== undefined && !(Array.isArray(data.queries) && data.queries.every(q => typeof q === 'string'))
+      || data.sources !== undefined && !(Array.isArray(data.sources) && data.sources.every(source =>
+        typeof source?.url === 'string' && (source.title === undefined || typeof source.title === 'string')))) return null
+    return { id: `${data.turn}:${data.step}:${data.callId}`, role: 'start' }
+  }
+
+  function searchDefinition(t) {
+    return {
+      kind: 'codex-live/search', target: 'chat',
+      // Each snapshot can open the card when earlier pages are not loaded.
+      match: { 'plugin:codex-live/search': matchSearch },
+      start: (_, match) => match.event,
+      update: (_, match) => match.event,
+      buildViewNode({ key, id, start, state }) {
+        return {
+          key, id, kind: 'tool-call', target: 'chat', visibility: 'visible',
+          anchorSeq: start.event.seq, location: start.location,
+          data: { root: searchBlock(start, state, t) },
+        }
+      },
+    }
+  }
+
   /** Simplified Chinese dictionary (the key-set source of truth). */
   const zh = {
+    'searchCall': 'Codex 搜索',
+    'openPage': 'Codex 打开网页',
+    'findInPage': 'Codex 页内查找',
+    'actionFailed': '操作失败',
     'search': 'Codex 云端搜索',
     'disabled': '关闭',
     'cached': '缓存搜索（不实时联网）',
@@ -120,6 +191,10 @@
 
   /** English dictionary, key-identical to the Chinese source of truth. */
   const en = {
+    'searchCall': 'Codex Search',
+    'openPage': 'Codex Open Page',
+    'findInPage': 'Codex Find in Page',
+    'actionFailed': 'Action failed',
     'search': 'Codex cloud search',
     'disabled': 'Off',
     'cached': 'Cached search (no live access)',
@@ -1106,6 +1181,9 @@
         apply(ctx) {
           const t = ctx.locale.bind(NS)
           ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'codex-live: quota dictionaries')
+          ctx.inject(['uiConversation'], scope => {
+            scope.uiConversation.events.register(searchDefinition(t))
+          })
           ctx.inject(['configForms'], scope => {
             const form = scope.configForms.get('codex-live')
             const search = {

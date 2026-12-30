@@ -8,9 +8,11 @@ import { buffer } from 'node:stream/consumers'
 import test from 'node:test'
 import * as zlib from 'node:zlib'
 
+import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
+import { Session } from '@deepseek-ai/dsh-session-store'
 import { apply, Config } from './index.js'
 
-async function requestSearchTools(t, webSearch, capability) {
+async function requestSearchTools(t, webSearch, capability, { agents, sessionId, purpose, unfinished } = {}) {
   const codexHome = await mkdtemp(join(tmpdir(), 'codex-live-search-'))
   t.after(() => rm(codexHome, { recursive: true, force: true }))
   const slug = 'gpt-6.3-astra'
@@ -22,11 +24,25 @@ async function requestSearchTools(t, webSearch, capability) {
   }))
 
   let body
+  let headers
   const server = createServer(async (request, response) => {
+    headers = request.headers
     const raw = await buffer(request)
     body = JSON.parse(request.headers['content-encoding'] === 'zstd' ? zlib.zstdDecompressSync(raw) : raw)
     response.writeHead(200, { 'content-type': 'text/event-stream' })
-    response.end('data: {"type":"response.completed","response":{"status":"completed","output":[]}}\n\n')
+    const item = { type: 'web_search_call', id: 'ws1', status: 'completed', action: { type: 'search', query: 'DSH' } }
+    const part = { type: 'output_text', text: 'Found DSH.', annotations: [] }
+    const message = { type: 'message', id: 'msg1', role: 'assistant', content: [part] }
+    const events = [
+      { type: 'response.web_search_call.searching', item_id: item.id },
+      ...unfinished ? [] : [{ type: 'response.output_item.done', item }],
+      { type: 'response.output_item.added', item: { ...message, content: [] } },
+      { type: 'response.content_part.added', part: { ...part, text: '' } },
+      { type: 'response.output_text.delta', delta: part.text },
+      { type: 'response.output_item.done', item: message },
+      { type: 'response.completed', response: { status: 'completed', output: unfinished ? [message] : [item, message] } },
+    ]
+    response.end(events.map(event => `data: ${JSON.stringify(event)}\n\n`).join(''))
   })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
@@ -46,15 +62,20 @@ async function requestSearchTools(t, webSearch, capability) {
     apply({
       llm: { registerAdapter: (_, registered) => ({ replace: () => resolve(registered) }) },
       inject() {},
+      get: key => key === 'agents' ? agents : undefined,
       logger: { info() {}, warn() {}, error: (_, error) => reject(error) },
     }, config)
   })
-  const chunks = await Array.fromAsync(adapter.stream({
-    provider: config.route, model: slug, signal: AbortSignal.timeout(5000),
+  const call = sessionId ? await adapter.prepareCall(config.route, slug) : adapter
+  const chunks = await Array.fromAsync(call.stream({
+    sessionId, purpose, provider: config.route, model: slug, signal: AbortSignal.timeout(5000),
     messages: [{ role: 'user', content: [{ type: 'text', text: 'Search the web' }] }],
     tools: [{ name: 'run_code', description: 'Run code', parameters: { type: 'object' } }],
   }))
   assert.ok(body, JSON.stringify(chunks))
+  assert.equal(headers['x-codex-live-auxiliary'], undefined)
+  assert.equal(chunks.find(chunk => chunk.type === 'finish')?.reason.kind, 'stop', JSON.stringify(chunks))
+  assert.ok(!chunks.some(chunk => chunk.blockType === 'tool-call'), JSON.stringify(chunks))
   const tools = [...body.tools ?? [], ...body.input.flatMap(item => item.tools ?? [])]
   assert.ok(tools.some(tool => tool.name === 'run_code'), JSON.stringify(tools))
   return (body.tools ?? []).filter(tool => tool.type === 'web_search')
@@ -74,3 +95,47 @@ test('disabled search omits web search even on a capable model', async t => {
 test('live search omits web search without a model capability marker', async t => {
   assert.deepEqual(await requestSearchTools(t, 'live'), [])
 })
+
+function conversation() {
+  const data = new ArraySessionData({ header: { id: 'current' }, events: [], inheritedEventCount: 0 })
+  const session = Session.fromData(data, { mode: 'create' })
+  const turn = session.append('turn/start', { turn: 3 })
+  const step = session.append('step/start', { turn: 3, step: 2 })
+  const agent = { id: session.id, session }
+  const agents = {
+    currentInitiator: () => agent,
+    get: id => id === session.id ? agent : undefined,
+    turnBoundaryOf: () => ({ openTurnStartSeq: turn.seq, lastStepBoundary: { kind: 'start', seq: step.seq } }),
+  }
+  return { agents, session, sessionId: session.id }
+}
+
+test('hosted search is durable presentation data on the initiating step, not a local tool or message', async t => {
+  const current = conversation()
+  await requestSearchTools(t, 'live', 'text', current)
+  const records = await current.session.readEvents(2)
+  assert.deepEqual(records.map(event => [event.type, event.ignorable, event.data.status]), [
+    ['plugin:codex-live/search', true, 'running'],
+    ['plugin:codex-live/search', true, 'completed'],
+  ])
+  assert.deepEqual(records[1].data, {
+    turn: 3, step: 2, callId: records[0].data.callId, action: 'search', queries: ['DSH'], status: 'completed',
+  })
+  assert.deepEqual(current.session.deriveMessages(), [])
+})
+
+test('a search left open when the model finishes is settled on its original step', async t => {
+  const current = conversation()
+  await requestSearchTools(t, 'cached', 'text', { ...current, unfinished: true })
+  const records = await current.session.readEvents(2)
+  assert.deepEqual(records.map(event => event.data.status), ['running', 'failed'])
+  assert.deepEqual(records[1].data, { ...records[0].data, status: 'failed' })
+})
+
+for (const request of [{ sessionId: 'child' }, { purpose: 'session-title' }, { agents: undefined }]) {
+  test(`no search records for unrelated requests: ${Object.keys(request)}`, async t => {
+    const current = conversation()
+    await requestSearchTools(t, 'live', 'text', { ...current, ...request })
+    assert.deepEqual(await current.session.readEvents(2), [])
+  })
+}

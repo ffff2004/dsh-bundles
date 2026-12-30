@@ -44,6 +44,7 @@ import { join } from 'node:path'
 import { launchEnvironmentOf } from '@deepseek-ai/dsh-launch-environment'
 import { LlmError, resolveImageAttachmentAccess } from '@deepseek-ai/dsh-llm'
 import { PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai'
+import { appendPluginRecord } from '@deepseek-ai/dsh-session-store'
 import { openAICodexResponsesApi } from '@earendil-works/pi-ai/api/openai-codex-responses.lazy'
 import { getBuiltinModels } from '@earendil-works/pi-ai/providers/all'
 import z from '@deepseek-ai/schemastery'
@@ -52,6 +53,7 @@ import { AUTH_FILE, authFileDisplayPath, readCodexAuth } from './auth.js'
 import { requestOptions } from './request.js'
 import { createQuotaService } from './quota.js'
 import { quotaRoutes } from './routes.js'
+import { observeSearch } from './search-observer.js'
 
 /** The pi-ai catalog route this provider mirrors; its entries are the metadata source. */
 const CATALOG_PROVIDER = 'openai-codex'
@@ -306,8 +308,35 @@ export function apply(ctx, config) {
     }
   }
 
-  const optionsFor = (model, options) => requestOptions(options,
-    searchable.has(model.id) ? config.webSearch.get() : 'disabled')
+  // pi-ai forwards sessionId but not purpose. Consume this private marker here,
+  // before the transport sees the headers, to exclude e.g. title generation.
+  const auxiliary = 'x-codex-live-auxiliary'
+  const stream = method => (model, context, options) => {
+    const search = searchable.has(model.id) ? config.webSearch.get() : 'disabled'
+    const request = requestOptions(options, search)
+    if (request.headers?.[auxiliary]) {
+      request.headers = { ...request.headers }
+      delete request.headers[auxiliary]
+      return api[method](model, context, request)
+    }
+    let publish
+    if (search !== 'disabled' && request.sessionId) {
+      try {
+        publish = searchPublisher(ctx, request.sessionId)
+      } catch {
+        ctx.logger.warn('codex-live: search session unavailable')
+      }
+    }
+    if (!publish) return api[method](model, context, request)
+
+    const observer = observeSearch(request, publish)
+    const events = api[method](model, context, observer.options)
+    void events.result().then(
+      result => observer.close(result.stopReason === 'aborted' ? 'cancelled' : 'failed'),
+      () => observer.close(request.signal?.aborted ? 'cancelled' : 'failed'),
+    )
+    return events
+  }
 
   const provider = {
     id: route,
@@ -334,14 +363,18 @@ export function apply(ctx, config) {
       },
     },
     getModels: () => current.models,
-    stream: (model, context, options) => api.stream(model, context, optionsFor(model, options)),
-    streamSimple: (model, context, options) => api.streamSimple(model, context, optionsFor(model, options)),
+    stream: stream('stream'),
+    streamSimple: stream('streamSimple'),
   }
 
   profiles = new Map([[route, profileFor(current.models)]])
 
   const adapter = new PiAiAdapter({
     profiles: () => profiles,
+    prepareHeaders({ purpose }, headers) {
+      if (purpose !== undefined) headers.set(auxiliary, '1')
+      return headers
+    },
     resolveApiKey: async (providerId) => providerId === route ? await resolveToken() : undefined,
     /*
      * A route that always resolves its own token never consults pi-ai's stored
@@ -467,6 +500,26 @@ export function apply(ctx, config) {
       fetch: routes.consume,
     })
   })
+}
+
+// Capture the originating step once: a late response must never follow the
+// initiator into its next step, nor be attributed to a parent or sibling.
+function searchPublisher(ctx, sessionId) {
+  const agents = ctx.get?.('agents')
+  const agent = agents?.currentInitiator()
+  if (agent?.id !== sessionId || agents.get(sessionId) !== agent) return
+  const { session } = agent
+  const { openTurnStartSeq, lastStepBoundary } = agents.turnBoundaryOf(session)
+  if (openTurnStartSeq === null || lastStepBoundary?.kind !== 'start' || lastStepBoundary.seq <= openTurnStartSeq) return
+  const { seq } = lastStepBoundary
+  const start = session.readEvents(seq, seq + 1).catch(() => [])
+  return snapshot => {
+    void start.then(([event]) => {
+      if (event?.type !== 'step/start') return
+      const { turn, step } = event.data
+      appendPluginRecord(session, 'plugin:codex-live/search', { turn, step, ...snapshot })
+    }).catch(() => ctx.logger.warn('codex-live: failed to record hosted search'))
+  }
 }
 
 /**

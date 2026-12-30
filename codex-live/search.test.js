@@ -12,6 +12,10 @@ import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
 import { Session } from '@deepseek-ai/dsh-session-store'
 import { apply, Config } from './index.js'
 
+const result = { type: 'url', url: 'https://example.org', title: 'Example',
+  snippet: '\uE200cite\uE202turn0search0\uE201 [wordlim: 200] ' + '内容'.repeat(12000), extra: { rank: 1 } }
+const results = [result, { ...result, title: 'Second' }, result]
+
 async function requestSearchTools(t, webSearch, capability, { agents, sessionId, purpose, unfinished } = {}) {
   const codexHome = await mkdtemp(join(tmpdir(), 'codex-live-search-'))
   t.after(() => rm(codexHome, { recursive: true, force: true }))
@@ -30,7 +34,7 @@ async function requestSearchTools(t, webSearch, capability, { agents, sessionId,
     const raw = await buffer(request)
     body = JSON.parse(request.headers['content-encoding'] === 'zstd' ? zlib.zstdDecompressSync(raw) : raw)
     response.writeHead(200, { 'content-type': 'text/event-stream' })
-    const item = { type: 'web_search_call', id: 'ws1', status: 'completed', action: { type: 'search', query: 'DSH' } }
+    const item = { type: 'web_search_call', id: 'ws1', status: 'completed', results, action: { type: 'search', query: 'DSH' } }
     const part = { type: 'output_text', text: 'Found DSH.', annotations: [] }
     const message = { type: 'message', id: 'msg1', role: 'assistant', content: [part] }
     const events = [
@@ -73,6 +77,7 @@ async function requestSearchTools(t, webSearch, capability, { agents, sessionId,
     tools: [{ name: 'run_code', description: 'Run code', parameters: { type: 'object' } }],
   }))
   assert.ok(body, JSON.stringify(chunks))
+  assert.equal(body.include?.includes('web_search_call.results') ?? false, webSearch !== 'disabled' && !!capability)
   assert.equal(headers['x-codex-live-auxiliary'], undefined)
   assert.equal(chunks.find(chunk => chunk.type === 'finish')?.reason.kind, 'stop', JSON.stringify(chunks))
   assert.ok(!chunks.some(chunk => chunk.blockType === 'tool-call'), JSON.stringify(chunks))
@@ -119,7 +124,7 @@ test('hosted search is durable presentation data on the initiating step, not a l
     ['plugin:codex-live/search', true, 'completed'],
   ])
   assert.deepEqual(records[1].data, {
-    turn: 3, step: 2, callId: records[0].data.callId, action: 'search', queries: ['DSH'], status: 'completed',
+    turn: 3, step: 2, callId: records[0].data.callId, action: 'search', queries: ['DSH'], status: 'completed', results,
   })
   assert.deepEqual(current.session.deriveMessages(), [])
 })

@@ -53,5 +53,12 @@ test('propagates callback failures', async () => {
 test('an existing hosted search policy in a replacement payload takes precedence', async () => {
   const tools = [{ type: 'web_search', external_web_access: false }]
   const request = requestOptions({ onPayload: async () => ({ tools }) }, 'live')
-  assert.deepEqual(await request.onPayload({}), { tools: [{ type: 'web_search', external_web_access: false }] })
+  assert.deepEqual(await request.onPayload({}), { tools, include: ['web_search_call.results'] })
+})
+
+test('preserves existing include fields and requests results exactly once', async () => {
+  const payload = { include: ['reasoning.encrypted_content'] }
+  await requestOptions({}, 'cached').onPayload(payload)
+  await requestOptions({}, 'live').onPayload(payload)
+  assert.deepEqual(payload.include, ['reasoning.encrypted_content', 'web_search_call.results'])
 })

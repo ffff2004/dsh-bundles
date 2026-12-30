@@ -74,6 +74,17 @@
     }
   }
 
+  // Render as native tool output, not executable markup. Only strip provider
+  // metadata from the display copy; published/crawled dates belong to the reader.
+  function searchResultText(result) {
+    const title = typeof result?.title === 'string' ? result.title.trim() : ''
+    const url = typeof result?.url === 'string' ? result.url : ''
+    const snippet = typeof result?.snippet === 'string' ? result.snippet
+      .replace(/\uE200cite(?:\uE202[^\uE200-\uE202\r\n]+)+\uE201[ \t]*/gu, '')
+      .replace(/^\s*\[wordlim:\s*\d+\][ \t]*/iu, '').trim() : ''
+    return [title, url, snippet].filter(Boolean).join('\n')
+  }
+
   function searchBlock(start, event, t) {
     const { action, status, turn, step, callId, queries, url, pattern, sources } = event.data
     const name = t({ search: 'searchCall', open_page: 'openPage', find_in_page: 'findInPage' }[action])
@@ -89,7 +100,9 @@
       return { ...common, phase: 'start', turn, step, argsRaw, time: start.event.time }
     }
     const { seq, time } = status === 'running' ? end : event
-    const lines = (sources ?? []).map(source => [source.title, source.url].filter(Boolean).join(' — '))
+    const output = Array.isArray(event.data.results) ? event.data.results.map(searchResultText).filter(Boolean) : []
+    const lines = output.length ? [output.join('\n\n')]
+      : (sources ?? []).map(source => [source.title, source.url].filter(Boolean).join(' — '))
     if (status === 'failed') lines.unshift(t('actionFailed'))
     return {
       ...common, kind: 'tool-result', seq, time, call: { name, argsRaw }, callTime: start.event.time,

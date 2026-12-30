@@ -252,6 +252,21 @@ test('standalone snapshots preserve page actions and distinguish failure from in
   assert.equal(stale.error.code, 'interrupted')
 })
 
+test('native cards show ordered result text without altering raw snippets', () => {
+  const render = searchCards()
+  const text = 'Published: 2026-12-01; Crawled: today\n' + '正文'.repeat(12000)
+  const snippet = '\uE200cite\uE202turn0search0\uE201 [wordlim: 200] ' + text
+  const item = { title: 'Title', url: 'https://example.org', snippet }
+  for (const action of ['search', 'open_page', 'find_in_page']) {
+    const call = { action, callId: action, status: 'completed', results: [item, { snippet: 'Next' }, item] }
+    const output = render(call).data.root.content[0].text
+    const expected = [item.title, item.url, text].join('\n')
+    assert.equal(output, [expected, 'Next', expected].join('\n\n'))
+    assert.equal(item.snippet, snippet)
+  }
+  assert.deepEqual(render({ action: 'search', callId: 'empty', status: 'completed', results: [] }).data.root.content, [])
+})
+
 test('incompatible search records do not break conversation replay', () => {
   const render = searchCards()
   const call = { callId: 'a', action: 'search', status: 'completed' }

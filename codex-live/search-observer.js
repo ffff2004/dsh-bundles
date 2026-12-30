@@ -7,7 +7,7 @@ function webUrl(value) {
   if (url && /^https?:\/\//i.test(url) && URL.canParse(url)) return url
 }
 
-// Keep only presentation data. Never persist the provider event or response body.
+// Keep the returned result array intact, but never persist the enclosing response.
 function details(action) {
   const fields = {}
   if (action?.type === 'open_page' || action?.type === 'find_in_page') {
@@ -65,7 +65,9 @@ export function observeSearch(options, publish) {
         if (item?.type !== 'web_search_call') return
         const status = item.status === 'failed' || item.status === 'incomplete' ? 'failed'
           : item.status === 'completed' || event.type === 'response.output_item.done' ? 'completed' : 'running'
-        return update(item.id, status, details(item.action))
+        const fields = details(item.action)
+        if (Array.isArray(item.results)) fields.results = item.results
+        return update(item.id, status, fields)
       }
       case 'response.completed':
         if (Array.isArray(event.response?.output)) {

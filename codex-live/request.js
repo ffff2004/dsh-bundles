@@ -16,6 +16,9 @@ export function requestOptions(options, search = 'disabled') {
       if (search !== 'disabled' && !payload.tools?.some(tool => tool.type === 'web_search')) {
         payload.tools = [...payload.tools ?? [], { type: 'web_search', external_web_access: search === 'live' }]
       }
+      if (search !== 'disabled' && !payload.include?.includes('web_search_call.results')) {
+        payload.include = [...payload.include ?? [], 'web_search_call.results']
+      }
       return payload
     },
   }

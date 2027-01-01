@@ -83,7 +83,7 @@ Browser half 注册 `settings.section`（`id: codex-quota`、`order: -5`，紧�
 | `route` | `codex-live` | route key；不能与其它 adapter 冲突（`openai-codex` 属于 `llm-pi-ai`） |
 | `displayName` | `OpenAI Codex (live)` | 选择器与 Models 页显示名 |
 | `codexHome` | `$CODEX_HOME` → `~/.codex` | codex 状态目录 |
-| `baseUrl` | `https://chatgpt.com/backend-api` | codex 后端 |
+| `baseUrl` | `https://chatgpt.com/backend-api` | 额度和模型请求共用的后端；仅填写可信地址，它将收到凭据和对话内容 |
 | `includeHidden` | `false` | 是否也提供 codex 自己隐藏的模型（`gpt-reserve`、`gpt-5.5`、`codex-auto-review`） |
 | `include` / `exclude` | `[]` | 按 id 强制纳入 / 排除 |
 | `template` | `''` | 指定合成模板；空则自动择优 |

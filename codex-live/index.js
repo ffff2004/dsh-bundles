@@ -283,9 +283,11 @@ export function apply(ctx, config) {
     searchable = new Set(Array.isArray(cache?.models)
       ? cache.models.filter(entry => entry?.web_search_tool_type).map(entry => entry.slug)
       : [])
-    const signature = signatureOf(next.models)
+    // pi-ai sends to the model URL, not the provider display metadata.
+    const models = next.models.map(model => ({ ...model, baseUrl: config.baseUrl }))
+    const signature = signatureOf(models)
     if (signature === current.signature) return false
-    current = { models: next.models, notes: next.notes, signature }
+    current = { models, notes: next.notes, signature }
     profiles = new Map([[route, profileFor(current.models)]])
     // Re-registration re-publishes `llm/adapters-updated`, which is what makes
     // every open selector reload without a restart.

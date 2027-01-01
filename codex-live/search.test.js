@@ -57,9 +57,8 @@ async function requestSearchTools(t, webSearch, capability, { agents, sessionId,
   t.mock.method(globalThis, 'WebSocket', () => { throw Error('HTTP only') })
   const fetch = globalThis.fetch
   t.mock.method(globalThis, 'fetch', (url, init) => {
-    const { pathname } = new URL(url)
-    assert.ok(pathname.endsWith('/responses'))
-    return fetch(baseUrl + pathname, init)
+    assert.equal(url, baseUrl + '/codex/responses')
+    return fetch(url, init)
   })
   const config = Config({ codexHome, watch: false, baseUrl, webSearch })
   const adapter = await new Promise((resolve, reject) => {

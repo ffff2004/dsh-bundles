@@ -61,6 +61,8 @@ export default async function verify({ test, conversation }) {
 - `test(name, async () => {})` 定义具名场景。等待异步操作完成，断言失败时抛错。只启动宿主、打开页面或打印观察值都不能证明功能生效。
 - `conversation(options?)` 用真实 Web 宿主的 Gateway 创建新会话、发送消息并等待回合结束，确认模拟回复后返回模型收到的请求体。`preset` 使用预设 ID 而非显示名；`beforePrompt({ listSkills })` 可在发送前查询当前会话的可调用技能。此路径不验证菜单、补全或消息渲染。
 - `browserTest(name, async browser => {})` 用于必须观察 UI 的行为。回调收到 Playwright `Browser`，可从验证入口另取 `url`，用 `page.goto(url)` 进入隔离宿主。`url` 含临时认证令牌，禁止写入日志、断言信息或报告。浏览器由验证器管理。失败时保留页面以便自动截图。
+- `beforeBoot({ home, profile, workspace, defer })` 是 `verify.mjs` 可选的具名导出，在隔离环境中、宿主配置检查前运行一次。可写入临时 Web profile 的 `cordis.patch.yml` 或启动回环模拟服务。用 `defer(cleanup)` 登记清理函数，正常退出或启动失败时按逆序等待清理。钩子返回值通过默认验证函数的 `fixture` 参数提供。只用合成凭据，具体协议留在对应包内。
+- `openWebSession()` 在 `browserTest` 内返回新会话的 `{ page, input }`，由场景自行发送消息、操作等待中的会话并验证回复。适用于自建模拟服务，见 [codex-live](../codex-live/verify.mjs)。
 - `webConversation(options?)` 仅在 `browserTest` 内使用。通过页面与模拟模型交互，复用页面并新建会话；`beforeSend`、`afterReply` 回调可操作 `{ page, input }`。例如 `skill-name-mapping` 分别用 `conversation` 验证两个技能目录、用 `webConversation` 验证真实补全。
 - `workspace` 是临时 Git 工作区的绝对路径。只在临时环境构造输入，例如为仓库配置合成 remote，断言会话页链接指向预期地址，无需访问外站。
 

@@ -7,7 +7,8 @@ import { importVisitors, isTestFile, packageName, sourceFiles } from './dependen
 // Only fill gaps, never override a decision in the selected revision.
 const localPeers = {
   '@deepseek-ai/dsh-launch-environment': ['launchEnvironmentOf'],
-  '@deepseek-ai/dsh-llm': ['LlmError', 'resolveImageAttachmentAccess'],
+  // Agent-loop request identity lives in the Host module's WeakSet.
+  '@deepseek-ai/dsh-llm': ['isAgentLoopRequest', 'LlmError', 'resolveImageAttachmentAccess'],
   '@deepseek-ai/dsh-llm-pi-ai': ['PiAiAdapter'],
 }
 

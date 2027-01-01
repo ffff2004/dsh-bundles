@@ -3,7 +3,7 @@
 # One Host row plus one browser half. The row registers into the `llm` registry,
 # so every existing surface (the model picker, the Models settings page, session
 # model selection) lists its models; the browser half adds a quota control and settings
-# page that read the account those models run on through two exact
+# page that read the account those models run on through exact
 # `/api` routes this row registers. Without a Web connection the injection is
 # absent and only the routes (and that page) go away; models keep working.
 #

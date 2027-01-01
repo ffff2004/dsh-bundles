@@ -33,6 +33,7 @@ test('without connection, the model selector follows atomic Codex cache updates'
       registerAdapter: (_, adapter) => ({ replace: () => updates.emit('catalog', adapter) }),
     },
     inject() {},
+    on() {},
     effect: setup => disposers.push(setup()),
     logger: { info() {}, warn() {}, error: (_, error) => updates.emit('error', error) },
   }, config)

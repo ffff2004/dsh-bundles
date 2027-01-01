@@ -1,5 +1,5 @@
 /**
- * The two exact `/api` routes the Codex quota page talks to.
+ * Exact `/api` routes for the Codex quota page and session guard.
  *
  * They are Fetch handlers, not a framework surface: `index.js` registers them on
  * the Connection's `/api` channel (owner-only, Host/Origin fenced) and this
@@ -14,14 +14,14 @@
  */
 
 /**
- * Build both handlers over one quota service.
+ * Build handlers for one provider.
  * @param {{ snapshot: (options?: { refresh?: boolean }) => Promise<object>, consume: (input: { redeemRequestId: string, creditId: string }) => Promise<object> }} quota
  *   the service created by `createQuotaService`.
  * @param {string} route - configured model provider id.
- * @returns {{ read: (request: Request) => Promise<Response>, consume: (request: Request) => Promise<Response> }}
- *   the handlers `index.js` registers.
+ * @param {object} turns - session guard state and ticket validation.
+ * @returns the handlers `index.js` registers.
  */
-export function quotaRoutes(quota, route) {
+export function quotaRoutes(quota, route, turns) {
   return {
     /**
      * Answer one snapshot read. Every domain outcome (including "not logged in"
@@ -35,6 +35,18 @@ export function quotaRoutes(quota, route) {
       if (searchParams.get('routeOnly') === '1') return jsonResponse(200, { route })
       const refresh = searchParams.get('refresh') === '1'
       return jsonResponse(200, await quota.snapshot({ refresh }))
+    },
+
+    /** A stale ticket is a no-op; return the current state in either case. */
+    guard: async (request) => {
+      const release = request.method === 'POST'
+      const body = release ? await request.json().catch(() => null) : null
+      const sessionId = release ? body?.sessionId : new URL(request.url).searchParams.get('sessionId')
+      if (!validId(sessionId) || (release && !validId(body?.ticket))) {
+        return jsonResponse(400, { error: 'invalid-request' })
+      }
+      if (release) turns.release(sessionId, body.ticket)
+      return jsonResponse(200, turns.status(sessionId))
     },
 
     /**
@@ -67,11 +79,15 @@ export function quotaRoutes(quota, route) {
   }
 }
 
+function validId(value) {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
 /**
  * A JSON response the browser half can read; these routes never cache.
  * @param status - HTTP status.
  * @param body - JSON-serializable payload.
- * @returns the response with the headers both routes share.
+ * @returns the response with the headers all routes share.
  */
 function jsonResponse(status, body) {
   return new Response(JSON.stringify(body), {

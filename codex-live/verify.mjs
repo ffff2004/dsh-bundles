@@ -33,7 +33,7 @@ export default async function verify({ browserTest, url, webConversation }) {
     await page.close()
   })
 
-  await browserTest('Codex cloud search persists a mode change from plugin settings', async browser => {
+  await browserTest('Codex plugin settings persist the quota threshold and cloud search mode', async browser => {
     const page = await browser.newPage({ locale: 'en-US' })
     await page.goto(url)
     async function open() {
@@ -45,16 +45,31 @@ export default async function verify({ browserTest, url, webConversation }) {
     }
     const mode = await open()
     assert.equal(await mode.inputValue(), 'disabled')
+    const threshold = page.getByRole('spinbutton', { name: 'Codex quota threshold (%, 0 disables)' })
+    assert.equal(await threshold.inputValue(), '10')
+    await threshold.fill('0')
+    await threshold.blur()
+    await page.waitForFunction(() => [...document.querySelectorAll('input[type=number]:enabled')].some(input => input.value === '0' && input.max === '100'))
     await mode.selectOption('cached')
     await page.waitForFunction(() => document.querySelector('select:enabled option[value="cached"]:checked'))
     await page.reload()
     assert.equal(await (await open()).inputValue(), 'cached')
+    assert.equal(await threshold.inputValue(), '0')
     await page.close()
   })
 
   await browserTest('Codex quota opens from the input bar', async browser => {
     // Match the isolated model provider; no real Codex credential or upstream calls.
+    let released = false
     browser.once('context', context => {
+      void context.route('**/api/codex-live/quota/guard**', async route => {
+        const request = route.request()
+        if (request.method() === 'POST') {
+          const body = request.postDataJSON()
+          released = Boolean(body.sessionId && body.ticket === 'hold')
+        }
+        await route.fulfill({ json: { blocked: !released, ticket: released ? null : 'hold' } })
+      })
       void context.route('**/api/codex-live/quota?routeOnly=1', route =>
         route.fulfill({ json: { route: 'deepseek-official' } }))
       void context.route('**/api/codex-live/quota', route => route.fulfill({ json: {
@@ -64,6 +79,13 @@ export default async function verify({ browserTest, url, webConversation }) {
     })
     await webConversation({
       async afterReply({ page }) {
+        const play = page.getByRole('button', { name: /Low quota/ })
+        await play.waitFor()
+        const refresh = page.getByRole('button', { name: 'Refresh', exact: true })
+        assert.ok((await play.boundingBox()).x < (await refresh.boundingBox()).x)
+        await play.click()
+        await play.waitFor({ state: 'hidden' })
+        assert.ok(released)
         await page.getByText('5h 10%, 7d 75%', { exact: true }).click()
         await page.getByRole('dialog', { name: 'Settings' }).getByRole('region', { name: 'Codex quota' }).waitFor()
       },

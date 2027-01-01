@@ -66,6 +66,8 @@ async function requestSearchTools(t, webSearch, capability, { agents, sessionId,
     apply({
       llm: { registerAdapter: (_, registered) => ({ replace: () => resolve(registered) }) },
       inject() {},
+      on() {},
+      effect: setup => t.after(setup()),
       get: key => key === 'agents' ? agents : undefined,
       logger: { info() {}, warn() {}, error: (_, error) => reject(error) },
     }, config)

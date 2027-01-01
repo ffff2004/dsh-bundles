@@ -35,11 +35,13 @@ try {
 }
 
 const buttons = new Map()
+const inputs = new Map()
 
 /** Render function components and collect text and clickable controls. */
 const React = {
   createElement(type, props, ...children) {
     if (typeof type === 'function') return type(props)
+    if (type === 'input') inputs.set(props.type, props)
     const text = type === 'style' ? '' : children.flat().join('')
     if (props?.onClick) buttons.set(props['aria-label'] ?? text, props.onClick)
     return text
@@ -287,11 +289,35 @@ test('apply registers the codex-quota section and both dictionaries', () => {
   assert.equal(typeof registration.component, 'function')
 })
 
+function renderer(t, component) {
+  // Drive renders explicitly, retaining state and running effects when dependencies change.
+  const hooks = []
+  let cursor
+  t.mock.method(React, 'useState', initial => {
+    const i = cursor++
+    return [hooks[i] ?? initial, value => { hooks[i] = value }]
+  })
+  t.mock.method(React, 'useEffect', (effect, deps) => {
+    const i = cursor++
+    if (hooks[i] && deps.every((dep, j) => dep === hooks[i].deps[j])) return
+    hooks[i]?.cleanup?.()
+    hooks[i] = { deps, cleanup: effect() }
+  })
+  t.after(() => hooks.forEach(hook => hook?.cleanup?.()))
+  return props => {
+    cursor = 0
+    buttons.clear()
+    inputs.clear()
+    return component(props)
+  }
+}
+
 test('the input bar follows the configured provider and reloads quota on demand and after completed turns', async t => {
   const quota = 'api/codex-live/quota'
   const route = 'custom-codex'
   const reads = []
   t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url.startsWith(`${quota}/guard?`)) return Response.json({ blocked: false, ticket: null })
     reads.push(`${options?.method ?? 'GET'} ${url}`)
     if (url === `${quota}?routeOnly=1`) return Response.json({ route })
     return Response.json({ status: 'ok', windows: [{ limitSeconds: 18000, remainingPercent: 73 }] })
@@ -312,24 +338,8 @@ test('the input bar follows the configured provider and reloads quota on demand 
   const { options, component } = slots.get('conversation.input.right')
   const props = options.inject('session')
 
-  // Drive renders explicitly, retaining state and running effects when dependencies change.
-  const hooks = []
-  let cursor
-  t.mock.method(React, 'useState', initial => {
-    const i = cursor++
-    return [hooks[i] ?? initial, value => { hooks[i] = value }]
-  })
-  t.mock.method(React, 'useEffect', (effect, deps) => {
-    const i = cursor++
-    if (hooks[i] && deps.every((dep, j) => dep === hooks[i][j])) return
-    hooks[i] = deps
-    effect()
-  })
-  function render() {
-    cursor = 0
-    buttons.clear()
-    return component(props)
-  }
+  const draw = renderer(t, component)
+  const render = () => draw(props)
   assert.equal(render(), null)
   await tick()
   assert.equal(render(), null)
@@ -364,4 +374,70 @@ test('names the Host-reported credential path, falling back to the default home'
   assert.equal(api.authPathOf({ status: 'no-credential', authPath: '' }), '~/.codex/auth.json')
   assert.equal(api.authPathOf({ status: 'token-expired', authPath: '/srv/codex/auth.json' }), '/srv/codex/auth.json')
   assert.equal(api.authPathOf(undefined), '~/.codex/auth.json')
+})
+
+test('a non-Codex parent can release a blocked child only with the current session ticket', async t => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const guard = 'api/codex-live/quota/guard'
+  let ticket = null
+  const posts = []
+  const polls = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url === guard && options.method === 'POST') {
+      posts.push(JSON.parse(options.body))
+      if (posts.at(-1).ticket === ticket) ticket = null
+    } else if (url.startsWith(`${guard}?`)) {
+      polls.push(url)
+    } else if (url.endsWith('?routeOnly=1')) return Response.json({ route: 'codex-live' })
+    else return Response.json({ status: 'ok', windows: [{ limitSeconds: 18000, remainingPercent: 5 }] })
+    return Response.json({ blocked: ticket !== null, ticket })
+  })
+  const store = { getSnapshot: () => ({ current: { provider: 'another' } }) }
+  const { slots } = apply({ sessions: { binding: () => undefined }, modelDirectories: { directoryFor: () => ({ store }) } }, api.tZh)
+  const { component, options } = slots.get('conversation.input.right')
+  const render = renderer(t, component)
+  const parent = options.inject('parent/1')
+  render(parent)
+  await tick()
+  assert.equal(render(parent), null)
+  ticket = 'turn-1'
+  t.mock.timers.tick(2000)
+  await tick()
+  assert.equal(polls.at(-1), `${guard}?sessionId=parent%2F1`)
+  render(parent)
+  await tick()
+  assert.equal(render(parent), '▷5h 5%')
+  const label = '额度不足，放行本轮及子会话请求'
+  // A new turn started since the last poll. The stale click must not approve it.
+  ticket = 'turn-2'
+  await buttons.get(label)()
+  assert.deepEqual(posts, [{ sessionId: 'parent/1', ticket: 'turn-1' }])
+  assert.match(render(parent), /▷/u)
+  await buttons.get(label)()
+  assert.deepEqual(posts.at(-1), { sessionId: 'parent/1', ticket: 'turn-2' })
+  assert.equal(render(parent), null)
+  ticket = 'turn-3'
+  t.mock.timers.tick(2000)
+  await tick()
+  assert.match(render(parent), /▷/u)
+  assert.equal(render(options.inject('sibling')), null)
+  await tick()
+  const count = polls.length
+  t.mock.timers.tick(2000)
+  assert.deepEqual(polls.slice(count), [`${guard}?sessionId=sibling`])
+})
+
+test('plugin settings save a numeric quota threshold including zero and reject invalid percentages', async t => {
+  const writes = []
+  const form = {
+    getSnapshot: () => ({ status: 'ready', revision: 4, writable: true, value: { webSearch: 'disabled', quotaThreshold: 10 } }),
+    mutate(ops, revision) { writes.push({ ops, revision }); return true },
+  }
+  const { slots } = apply({ configForms: { get: () => form, whileServed: (_, callback) => callback() } })
+  const { component, options } = slots.get('plugins.bundle.config')
+  renderer(t, component)({ ...options.inject(), t: key => key })
+  const input = inputs.get('number')
+  assert.equal(input.defaultValue, 10)
+  for (const valueAsNumber of [NaN, -1, 101, 1.5, 0]) await input.onBlur({ currentTarget: { valueAsNumber } })
+  assert.deepEqual(writes, [{ ops: [{ op: 'set', path: ['quotaThreshold'], value: 0 }], revision: 4 }])
 })

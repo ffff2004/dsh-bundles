@@ -3,16 +3,10 @@
  * `codex-live` provider runs on.
  *
  * The Host owns every conversation with the ChatGPT backend and the
- * `~/.codex/auth.json` credential; this half only reads the two frozen JSON
- * routes `index.js` registers. That split is also why the page can render a
- * `status` union directly: a missing credential, an expired token, an API-key
- * account, and an upstream failure are page states, not HTTP errors.
- *
- * The settings page and control share reads. Neither polls
- * or refreshes on focus, and a reset-credit redemption is the only write it can
- * trigger. That write is confirmed through the platform `Modal` (focus trap and
- * Escape included), and its `redeemRequestId` is minted when the dialog opens so
- * a retry of the same confirmation is idempotent on the Host.
+ * `~/.codex/auth.json` credential. The settings page and control share quota
+ * reads. Only the local, session-scoped guard state is polled; polling must
+ * never trigger an upstream usage request. Reset-credit redemption uses the
+ * platform Modal and an idempotency key minted when the dialog opens.
  *
  * Formatting helpers are plain functions without React or DOM so `client.test.mjs`
  * can exercise the calendar and percentage rules directly through `__test`.
@@ -28,6 +22,7 @@
    * artifacts sharing no module, so a test pins the two spellings together.
    */
   const QUOTA_URL = 'api/codex-live/quota'
+  const GUARD_URL = `${QUOTA_URL}/guard`
   const CONSUME_URL = 'api/codex-live/quota/consume'
 
   /**
@@ -151,7 +146,9 @@
     'disabled': '关闭',
     'cached': '缓存搜索（不实时联网）',
     'live': '实时搜索（允许联网）',
-    'searchError': '未能保存搜索设置，请重试。',
+    'settingsError': '未能保存设置，请重试。',
+    'threshold': 'Codex 额度阈值（%，0 禁用）',
+    'release': '额度不足，放行本轮及子会话请求',
     'nav': 'Codex 额度',
     'intro': '数据来自 Codex CLI 的登录凭据，只读展示',
     'refresh': '刷新',
@@ -212,7 +209,9 @@
     'disabled': 'Off',
     'cached': 'Cached search (no live access)',
     'live': 'Live search (web access allowed)',
-    'searchError': 'Could not save search settings. Try again.',
+    'settingsError': 'Could not save settings. Try again.',
+    'threshold': 'Codex quota threshold (%, 0 disables)',
+    'release': 'Low quota. Allow requests for this turn and its child sessions.',
     'nav': 'Codex quota',
     'intro': 'Data comes from the Codex CLI login credential and is read-only.',
     'refresh': 'Refresh',
@@ -724,26 +723,41 @@
       const { Modal, Button } = require('@deepseek-ai/dsh-client-ui-primitives')
       const h = React.createElement
 
-      function SearchSettings({ t, store }) {
+      function PluginSettings({ t, store }) {
         const state = React.useSyncExternalStore(store.subscribe, store.snapshot)
         const [status, setStatus] = React.useState('idle')
         if (state.status !== 'ready') return null
-        async function change(event) {
+        const disabled = !state.writable || status === 'saving'
+        const row = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }
+        const style = { font: 'inherit', color: 'inherit', background: 'transparent', padding: '6px 10px', borderRadius: 8 }
+        async function save(key, value) {
+          if (disabled || value === state.value[key]) return
           setStatus('saving')
           try {
-            setStatus(await store.save(event.target.value, state.revision) ? 'idle' : 'error')
+            setStatus(await store.save(key, value, state.revision) ? 'idle' : 'error')
           } catch {
             setStatus('error')
           }
         }
-        return h('div', null,
-          h('label', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' } },
-            t('search'),
-            h('select', { value: state.value.webSearch, disabled: !state.writable || status === 'saving', onChange: change,
-              style: { font: 'inherit', color: 'inherit', background: 'transparent', padding: '6px 10px', borderRadius: 8 } },
+        const threshold = state.value.quotaThreshold ?? 10
+        return h('div', { style: { display: 'grid', gap: 12 } },
+          h('label', { style: row }, t('search'),
+            h('select', { value: state.value.webSearch, disabled, style,
+              onChange: event => save('webSearch', event.target.value) },
             ...['disabled', 'cached', 'live'].map(value => h('option', { key: value, value }, t(value)))),
           ),
-          status === 'error' && h('p', { role: 'alert' }, t('searchError')),
+          h('label', { style: row }, t('threshold'),
+            h('input', { type: 'number', min: 0, max: 100, step: 1, required: true, disabled, style,
+              key: threshold, defaultValue: threshold,
+              onKeyDown: event => { if (event.key === 'Enter') event.currentTarget.blur() },
+              onBlur: ({ currentTarget: input }) => {
+                const value = input.valueAsNumber
+                input.value = String(threshold)
+                if (Number.isInteger(value) && value >= 0 && value <= 100) return save('quotaThreshold', value)
+              },
+            }),
+          ),
+          status === 'error' && h('p', { role: 'alert' }, t('settingsError')),
         )
       }
 
@@ -803,7 +817,54 @@
         return state
       }
 
-      function QuotaControl({ directory, getRoute, ...props }) {
+      // The selected provider need not be the provider of a blocked child.
+      function useGuard(sessionId) {
+        const [guard, setGuard] = React.useState()
+        React.useEffect(() => {
+          setGuard(undefined)
+          if (!sessionId) return
+          let pending
+          let releasing = false
+          async function update(ticket) {
+            if (releasing || (!ticket && (pending || globalThis.document?.hidden))) return
+            if (ticket) {
+              releasing = true
+              pending?.abort() // An older poll must not overwrite the POST result.
+            }
+            const controller = new AbortController()
+            pending = controller
+            try {
+              const response = await fetch(ticket ? GUARD_URL : `${GUARD_URL}?sessionId=${encodeURIComponent(sessionId)}`, {
+                signal: controller.signal, cache: 'no-store',
+                ...(ticket && { method: 'POST', headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify({ sessionId, ticket }) }),
+              })
+              const state = response.ok ? await response.json() : undefined
+              if (controller.signal.aborted) return
+              setGuard(state?.blocked === true && typeof state.ticket === 'string' && state.ticket
+                ? { sessionId, release: () => update(state.ticket) } : undefined)
+            } catch {
+              // The next poll will reconcile a lost response.
+              if (!controller.signal.aborted) setGuard(undefined)
+            } finally {
+              if (pending === controller) {
+                pending = undefined
+                releasing = false
+              }
+            }
+          }
+          void update()
+          const timer = setInterval(() => { void update() }, 2000)
+          return () => {
+            clearInterval(timer)
+            pending?.abort()
+          }
+        }, [sessionId])
+        return guard?.sessionId === sessionId ? guard?.release : undefined
+      }
+
+      function QuotaControl({ directory, getRoute, sessionId, ...props }) {
+        const release = useGuard(sessionId)
         const provider = React.useSyncExternalStore(
           React.useCallback(listener => directory.subscribe(listener), [directory]),
           () => directory.getSnapshot().current?.provider,
@@ -815,10 +876,10 @@
           void getRoute().then(value => { if (active) setRoute(value) })
           return () => { active = false }
         }, [provider, route, getRoute])
-        return route && route === provider ? h(QuotaBar, props) : null
+        return release || (route && route === provider) ? h(QuotaBar, { ...props, release }) : null
       }
 
-      function QuotaBar({ store, source, t, open }) {
+      function QuotaBar({ store, source, t, open, release }) {
         const { view, busy, denied, requestFailed } = useQuota(store)
         React.useEffect(() => source?.subscribe(() => {
           const { change } = source.getSnapshot()
@@ -837,6 +898,8 @@
         }).join('\n') : t(message ?? (requestFailed ? 'requestFailed' : busy ? 'loading' : 'nav'))
         return h('span', { className: 'dsh-codex-bar' },
           h('style', null, BAR_STYLE),
+          release && h('button', { type: 'button', onClick: release, title: t('release'),
+            'aria-label': t('release'), style: { color: 'var(--dsw-alias-state-warn-primary)', fontSize: 16 } }, '▷'),
           h('button', { type: 'button', disabled: busy, onClick: store.refresh,
             'aria-label': t('refresh'), title: t('refresh'), 'aria-busy': busy },
             h('svg', { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none',
@@ -1199,16 +1262,16 @@
           })
           ctx.inject(['configForms'], scope => {
             const form = scope.configForms.get('codex-live')
-            const search = {
+            const settings = {
               subscribe: notify => form.subscribe(notify),
               snapshot: () => form.getSnapshot(),
-              save: (value, revision) => form.mutate([{ op: 'set', path: ['webSearch'], value }], revision),
+              save: (key, value, revision) => form.mutate([{ op: 'set', path: [key], value }], revision),
             }
             scope.effect(() => scope.configForms.whileServed(['codex-live'], () =>
               scope.slots.inject('plugins.bundle.config', () => scope.slots.register({
                 name: 'plugins.bundle.config', key: '@ffff2004-dsh-packages/codex-live', locale: NS,
-                inject: () => ({ store: search }),
-              }, SearchSettings))))
+                inject: () => ({ store: settings }),
+              }, PluginSettings))))
           })
           const store = quotaStore()
           ctx.inject(['sessions', 'modelDirectories'], scope => {
@@ -1226,6 +1289,7 @@
             scope.slots.inject('conversation.input.right', () => scope.slots.register({
               name: 'conversation.input.right', id: 'codex-quota', order: 10, locale: NS,
               inject: sessionId => ({
+                sessionId,
                 directory: scope.modelDirectories.directoryFor(sessionId).store,
                 source: scope.sessions.binding(sessionId)?.eventSource,
                 open: scope.get('settingsNavigation') ? () => scope.get('settingsNavigation')?.open({ section: 'codex-quota' }) : undefined,

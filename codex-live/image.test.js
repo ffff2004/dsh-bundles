@@ -21,6 +21,8 @@ test('a cache-discovered vision model supplies a usable image request target', a
         registerAdapter: (_, registered) => ({ replace: () => resolve(registered) }),
       },
       inject() {},
+      on() {},
+      effect: setup => t.after(setup()),
       logger: { info() {}, warn() {}, error: (_, error) => reject(error) },
     }, config)
   })

@@ -97,7 +97,7 @@ export async function startModel({ workspace, env, getUrl }) {
 
   // Keep one web client per isolated host. The runner closes it after collecting diagnostics.
   let page
-  async function webConversation(browser, { beforeSend, afterReply } = {}) {
+  async function openWebSession(browser) {
     if (!page) {
       page = await browser.newPage({ locale: 'en-US', viewport: { width: 1680, height: 1000 } })
       page.setDefaultTimeout(15000)
@@ -109,6 +109,11 @@ export async function startModel({ workspace, env, getUrl }) {
     // Wait for session creation to replace the picker and focus the new composer.
     const input = page.locator('[data-composer-input][contenteditable="true"]')
     await input.and(page.locator(':focus')).waitFor()
+    return { page, input }
+  }
+
+  async function webConversation(browser, { beforeSend, afterReply } = {}) {
+    const { page, input } = await openWebSession(browser)
     await beforeSend?.({ page, input })
     return capture(async (prompt, turn) => {
       await input.fill(prompt)
@@ -124,5 +129,5 @@ export async function startModel({ workspace, env, getUrl }) {
     server.closeAllConnections()
     await closed
   }
-  return { conversation, webConversation, close }
+  return { conversation, openWebSession, webConversation, close }
 }

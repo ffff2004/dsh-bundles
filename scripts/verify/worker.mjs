@@ -13,7 +13,8 @@ const home = process.env.HOME, workspace = join(home, 'workspace')
 const port = 3080 // fresh network namespace for every combination
 const timings = {}
 const result = { timings, status: 'unverified', tests: [] }
-let browser, child, model, url, log = '', consoleLog = ''
+const resources = new AsyncDisposableStack()
+let verify, fixture, browser, child, model, url, log = '', consoleLog = ''
 const env = { ...process.env }
 const record = chunk => { log = (log + chunk).slice(-65536) }
 
@@ -24,8 +25,17 @@ async function boot() {
   }
   execFileSync('git', ['init', '-q', workspace])
   model = await startModel({ home, dshHome: env.DSH_HOME, workspace, env, port, getUrl: () => url })
+  const entry = await import(scenario)
+  verify = entry.default
+  fixture = await entry.beforeBoot?.({
+    home, workspace, profile: join(env.DSH_HOME, 'profiles/web'),
+    defer: cleanup => resources.defer(cleanup),
+  })
   const config = execFileSync(bin, ['web', '--dump-config'], { env, encoding: 'utf8', timeout: 20000 })
-  if (!config.split('\n').includes('# == ' + name)) throw Error('Missing bundle in effective web configuration: ' + name)
+  const marker = '# == ' + name
+  if (!config.split('\n').some(line => line === marker || line.startsWith(marker + ', patched by '))) {
+    throw Error('Missing bundle in effective web configuration: ' + name)
+  }
   child = spawn(bin, ['web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], { cwd: workspace, env })
   child.stdout.on('data', record)
   child.stderr.on('data', record)
@@ -70,8 +80,8 @@ async function measure(stage, operation) {
 try {
   await measure('boot', boot)
   const report = await measure('scenarios', async () => {
-    const { default: verify } = await import(scenario)
     return scenarios(verify, {
+      fixture, openWebSession: () => model.openWebSession(browser),
       workspace, port, url, conversation: model.conversation,
       webConversation: options => model.webConversation(browser, options),
     }, executablePath ? getBrowser : undefined)
@@ -96,6 +106,7 @@ try {
     }
     await model?.close()
   } catch (error) { result.cleanupError = error.message }
+  try { await resources.disposeAsync() } catch (error) { result.cleanupError = error.message }
   result.browserStarted = Boolean(browser)
   timings.cleanup = Math.round(performance.now() - start)
   writeFileSync('evidence.json', JSON.stringify({ result, log, consoleLog }))

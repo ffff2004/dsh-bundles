@@ -20,8 +20,14 @@
 - `packages/llm/llm/src/index.ts` → `LlmRuntime.registerAdapter`：首次注册后保留返回的 `AdapterRegistrationHandle`；模型签名变化时调用 `replace([route])`，触发 `llm/adapters-updated`。错误使用同一宿主模块的 `LlmError`，避免重复安装破坏 `HarnessError` 实例判定。
 - `packages/util/launch-environment/src/index.ts` → `launchEnvironmentOf` 提供启动环境快照；`packages/llm/llm/src/content.ts` → `resolveImageAttachmentAccess` 结合 `attachments` 和 `fs.processPathFromHostPath` 解析图片访问方式。
 
+## 额度保护（[guard.js](guard.js)、[turns.js](turns.js)）
+
+- `packages/core/agent-loop/src/agent.ts` 标记请求；`packages/llm/llm/src/call-config.ts` 用模块内的 WeakSet 检查对象身份，必须与宿主共享实例。在 `llm/stream` 的 `next()` 之前等待，避免启动适配器的空闲超时。
+- 额度页与请求共用 [quota.js](quota.js) 的用量缓存，模型请求不查重置券。宿主维护等待队列与重置计时器，浏览器只轮询本地会话阻塞状态。
+- `session/event` 界定活跃轮次，`subagent/start` 与会话头记录创建关系。放行凭据只对当前阻塞状态有效；权限保存在宿主内存，不写入会话历史。
+
 ## 输入栏与额度页（[routes.js](routes.js)、[client.js](client.js)）
 
-- `packages/client/connection/src/rpc.ts` → `ConnectionFetchRoute`：仅在 `connection` 可用时经 `connection.fetch.register` 注册查询与消费路由。远程访问依赖 `packages/client/connection/src/rpc-host.ts` 的 `HostConnectionService` 拒绝非 owner 请求（403），并非由页面控制权限。
+- `packages/client/connection/src/rpc.ts` → `ConnectionFetchRoute`：仅在 `connection` 可用时经 `connection.fetch.register` 注册查询、消费与放行路由。远程访问依赖 `packages/client/connection/src/rpc-host.ts` 的 `HostConnectionService` 拒绝非 owner 请求（403），并非由页面控制权限。
 - `packages/client/ui-settings-general/src/client/index.ts` 声明 `settings.section` 列表插槽；浏览器端在此注册 `codex-quota`，并通过 `settingsNavigation.open` 跳转。
 - `packages/client/ui-conversation/src/client/contract/slots.ts` → `conversation.input.right`：按会话订阅 `modelDirectories` 的当前提供商，与 `?routeOnly=1` 返回的路由匹配才读取额度。参照 `packages/client/ui-chat/src/client/apply.ts`，只处理会话事件流新追加的正常 `turn/end`，不回放历史。

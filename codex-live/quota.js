@@ -77,8 +77,7 @@ const OUTCOMES = new Map([
  *   return every HTTP status, leaving classification to this service.
  * @param {() => number} options.now - current time in ms.
  * @param {string} options.baseUrl - ChatGPT surface, normally ending in `/backend-api`.
- * @returns {{ snapshot: (options?: { refresh?: boolean }) => Promise<object>, consume: (input: { redeemRequestId: string, creditId: string }) => Promise<{ outcome: string, windowsReset?: number }> }}
- *   the two operations the Host routes expose.
+ * @returns the Host route operations, plus `checkUsage` and `observe` for quota protection.
  */
 export function createQuotaService({ readAuth, fetchJson, now, baseUrl, authPath }) {
   /**
@@ -87,9 +86,10 @@ export function createQuotaService({ readAuth, fetchJson, now, baseUrl, authPath
    * path from disagreeing about who counts as logged in.
    * @returns {Promise<{ credential: object } | { status: string }>} exactly one half.
    */
-  const usableCredential = async () => {
+  const usableCredential = async ({ trackAccount = false } = {}) => {
     const credential = await currentCredential()
     if (credential === undefined) return { status: 'no-credential' }
+    if (trackAccount) selectAccount(credential.accountId)
     // Checked before any request: an expired JWT is a known fact, and asking
     // upstream would only turn it into a 401 with less context.
     if (credential.expiresAt !== undefined && credential.expiresAt <= now()) return { status: 'token-expired' }
@@ -236,13 +236,33 @@ export function createQuotaService({ readAuth, fetchJson, now, baseUrl, authPath
   // Keep only the active account. Each snapshot captures both readers before
   // awaiting usage, so even a late credit lookup stays with its original account.
   let active
+  const observers = new Set()
+  const observe = (listener) => {
+    observers.add(listener)
+    return () => observers.delete(listener)
+  }
+  let accountId
+  const selectAccount = (id) => {
+    if (accountId === id) return
+    accountId = id
+    active = undefined
+    for (const listener of observers) listener({ switched: true })
+  }
   const readersFor = (accountId) => {
     if (active?.accountId !== accountId) {
-      active = {
+      const readers = {
         accountId,
-        loadUsage: memo(fetchUsage, result => result.status === 'ok', result => result.usage.fetchedAt),
+        loadUsage: memo(async (credential) => {
+          const result = await fetchUsage(credential)
+          // Late answers from replaced readers must not unblock another account.
+          if (active === readers) {
+            for (const listener of observers) listener(result)
+          }
+          return result
+        }, result => result.status === 'ok', result => result.usage.fetchedAt),
         loadCredits: memo(fetchCredits, items => items !== undefined, now),
       }
+      active = readers
     }
     return active
   }
@@ -253,8 +273,9 @@ export function createQuotaService({ readAuth, fetchJson, now, baseUrl, authPath
    * @returns {Promise<object>} the frozen view documented on the factory.
    */
   const snapshot = async ({ refresh = false } = {}) => {
-    const planned = await usableCredential()
+    const planned = await usableCredential({ trackAccount: true })
     if (planned.status !== undefined) {
+      for (const listener of observers) listener(planned)
       // Only the credential statuses name the file the user must refresh.
       return planned.status === 'no-plan' ? planned : statusWithPath(planned.status)
     }
@@ -307,6 +328,7 @@ export function createQuotaService({ readAuth, fetchJson, now, baseUrl, authPath
       // snapshot must not answer from before the attempt.
       active = undefined
       release()
+      for (const listener of observers) listener({ invalidated: true })
     }
   }
 
@@ -346,7 +368,20 @@ export function createQuotaService({ readAuth, fetchJson, now, baseUrl, authPath
       : { outcome }
   }
 
-  return { snapshot, consume }
+  // A model request needs no credits. Check identity even on a turn pass;
+  // switching accounts revokes the pass before deciding whether to read usage.
+  const checkUsage = async (refresh, skip) => {
+    const planned = await usableCredential({ trackAccount: true })
+    if (skip()) return
+    if (planned.status !== undefined) {
+      for (const listener of observers) listener(planned)
+      return
+    }
+    const readers = readersFor(planned.credential.accountId)
+    await readers.loadUsage(planned.credential, refresh)
+  }
+
+  return { snapshot, consume, checkUsage, observe }
 }
 
 /**

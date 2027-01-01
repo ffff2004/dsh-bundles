@@ -35,7 +35,7 @@ pi-ai 原本将请求的 `sessionId` 用作 `prompt_cache_key`，相当于按会
 
 选中本插件的模型时，模型选择器左侧显示各窗口的**剩余额度**（例如 `5h 80%, 7d 65%`）。输入栏和设置页按显示的剩余百分比提醒：16%–30% 显示橙色，≤15% 显示红色。悬停查看距离重置的时间，点击数字打开「设置 → Codex 额度」，点击刷新图标立即获取最新数据。`…` 表示加载中，`--` 表示暂无数据或读取失败。
 
-输入栏和设置页共享数据。切入本提供商或正常回复结束时会读取额度，复用当前账号 60 秒内的缓存，不做定时轮询。额度对应 Codex CLI 登录账号，不随同一提供商内的模型切换，也不取自 `tokenRef`。
+输入栏和设置页共享数据。切入本提供商或正常回复结束时会读取额度，复用当前账号 60 秒内的缓存，不定时轮询上游额度。额度对应 Codex CLI 登录账号，不随同一提供商内的模型切换，也不取自 `tokenRef`。
 
 
 Browser half 注册 `settings.section`（`id: codex-quota`、`order: -5`，紧邻「账号与余额」），展示 `auth.json` 指向的**当前账号**：plan、email、额度窗口（按 `limit_window_seconds` 折算成小时/天）、重置券，以及手动「刷新」。
@@ -44,7 +44,15 @@ Browser half 注册 `settings.section`（`id: codex-quota`、`order: -5`，紧�
 
 ![使用重置券的二次确认对话框：当前各窗口的剩余百分比、券到期时间、不可撤销](docs/reset-credit-confirm.png)
 
-远程：两条路由只对 owner principal 开放，非 owner 一律 403；页面会显示 email 与（仅在错误态的）本机凭据路径，这是「用户可信」前提下的有意选择。
+远程：这些路由只对 owner principal 开放，非 owner 一律 403；页面会显示 email 与（仅在错误态的）本机凭据路径，这是「用户可信」前提下的有意选择。
+
+### 额度保护
+
+在「插件 → OpenAI Codex (live)」设置额度阈值（默认 **10%**，整数 0–100，`0` 关闭）。任一用量窗口剩余**低于**阈值时，下一次本提供商的会话模型请求会等待；恰好 10% 不触发默认保护。已发出的请求、生成标题等辅助请求不受影响。等待时可以停止本轮，修改阈值也会立即生效。
+
+点击输入栏刷新图标左侧的警告色 **▷**，可放行当前会话本轮及其所有子会话，包括之后创建的子会话。该轮结束即失效，不影响父会话或兄弟会话。父会话空闲时点击，则分别放行正在等待的子会话各自的本轮。即使父会话使用其他模型，也能在这里放行。放行不兑换重置券、不绕过上游限额，切换账号或重启宿主后失效。
+
+额度检查共享 60 秒缓存，可能稍晚发现额度下降。等待时，到不足窗口中最晚的重置时间再刷新确认；也可以随时手动刷新。若没有可用的重置时间、到点后数据仍过期或查询失败，每 60 秒重试。首次查询失败且没有已知不足记录时不阻塞。
 
 ## 为什么不是改 `llm-pi-ai` 配置
 
@@ -70,11 +78,12 @@ Browser half 注册 `settings.section`（`id: codex-quota`、`order: -5`，紧�
 
 | 字段 | 默认 | 说明 |
 |---|---|---|
+| `quotaThreshold` | `10` | 额度保护阈值（百分比整数，`0` 禁用） |
 | `webSearch` | `disabled` | 云端搜索：`disabled`、`cached` 或 `live` |
 | `route` | `codex-live` | route key；不能与其它 adapter 冲突（`openai-codex` 属于 `llm-pi-ai`） |
 | `displayName` | `OpenAI Codex (live)` | 选择器与 Models 页显示名 |
 | `codexHome` | `$CODEX_HOME` → `~/.codex` | codex 状态目录 |
-| `baseUrl` | `https://chatgpt.com/backend-api` | codex 后端 |
+| `baseUrl` | `https://chatgpt.com/backend-api` | 额度和模型请求共用的后端；仅填写可信地址，它将收到凭据和对话内容 |
 | `includeHidden` | `false` | 是否也提供 codex 自己隐藏的模型（`gpt-reserve`、`gpt-5.5`、`codex-auto-review`） |
 | `include` / `exclude` | `[]` | 按 id 强制纳入 / 排除 |
 | `template` | `''` | 指定合成模板；空则自动择优 |

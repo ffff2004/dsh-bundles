@@ -1,5 +1,5 @@
 /**
- * Contract tests for the two exact Fetch routes: status codes, headers, the
+ * Contract tests for the exact Fetch routes: status codes, headers, the
  * `refresh` forwarding, and the 400/502 mapping. The quota service is a fake, so
  * these assert the HTTP surface alone — the service's own tests cover what a
  * snapshot means.
@@ -48,6 +48,20 @@ test('reads keep a domain failure inside a 200, never as an HTTP error', async (
   const response = await routes.read(new Request(BASE))
   assert.equal(response.status, 200)
   assert.deepEqual(await response.json(), { status: 'upstream-error', detail: 'HTTP 503' })
+})
+
+test('guard rejects missing session ids and malformed releases', async () => {
+  const { routes } = harness()
+  const url = `${BASE}/guard`
+  const requests = [new Request(url), new Request(`${url}?sessionId=%20`)]
+  for (const body of ['{', 'null', '{"sessionId":"s"}', '{"ticket":"abc"}', '{"sessionId":"s","ticket":42}']) {
+    requests.push(new Request(url, { method: 'POST', body }))
+  }
+  for (const request of requests) {
+    const response = await routes.guard(request)
+    assert.equal(response.status, 400)
+    assert.deepEqual(await response.json(), { error: 'invalid-request' })
+  }
 })
 
 test('consume answers 200 with the service outcome', async () => {

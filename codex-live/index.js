@@ -42,7 +42,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import { launchEnvironmentOf } from '@deepseek-ai/dsh-launch-environment'
-import { LlmError, resolveImageAttachmentAccess } from '@deepseek-ai/dsh-llm'
+import { isAgentLoopRequest, LlmError, resolveImageAttachmentAccess } from '@deepseek-ai/dsh-llm'
 import { PiAiAdapter } from '@deepseek-ai/dsh-llm-pi-ai'
 import { appendPluginRecord } from '@deepseek-ai/dsh-session-store'
 import { openAICodexResponsesApi } from '@earendil-works/pi-ai/api/openai-codex-responses.lazy'
@@ -50,10 +50,12 @@ import { getBuiltinModels } from '@earendil-works/pi-ai/providers/all'
 import z from '@deepseek-ai/schemastery'
 
 import { AUTH_FILE, authFileDisplayPath, readCodexAuth } from './auth.js'
+import { createGuard } from './guard.js'
 import { requestOptions } from './request.js'
 import { createQuotaService } from './quota.js'
 import { quotaRoutes } from './routes.js'
 import { observeSearch } from './search-observer.js'
+import { createTurns } from './turns.js'
 
 /** The pi-ai catalog route this provider mirrors; its entries are the metadata source. */
 const CATALOG_PROVIDER = 'openai-codex'
@@ -90,10 +92,15 @@ export const QUOTA_PATH = '/api/codex-live/quota'
 /** Exact Host route spending one reset credit; the browser half holds a copy. */
 export const CONSUME_PATH = '/api/codex-live/quota/consume'
 
+/** Read or release a session's current quota hold. */
+export const GUARD_PATH = '/api/codex-live/quota/guard'
+
 /** Runtime schema for the row's `config`. */
 export const Config = z.object({
   /** Hosted search, read at request time for existing sessions too. */
   webSearch: z.union(['disabled', 'cached', 'live']).default('disabled').volatile(),
+  /** Pause agent requests at low remaining quota; zero disables the guard. */
+  quotaThreshold: z.number().step(1).min(0).max(100).default(10).volatile(),
   /** Route key every request and every selector names; must not collide with another adapter's. */
   route: z.string().default('codex-live'),
   /** Label shown by selectors and the Models page. */
@@ -276,9 +283,11 @@ export function apply(ctx, config) {
     searchable = new Set(Array.isArray(cache?.models)
       ? cache.models.filter(entry => entry?.web_search_tool_type).map(entry => entry.slug)
       : [])
-    const signature = signatureOf(next.models)
+    // pi-ai sends to the model URL, not the provider display metadata.
+    const models = next.models.map(model => ({ ...model, baseUrl: config.baseUrl }))
+    const signature = signatureOf(models)
     if (signature === current.signature) return false
-    current = { models: next.models, notes: next.notes, signature }
+    current = { models, notes: next.notes, signature }
     profiles = new Map([[route, profileFor(current.models)]])
     // Re-registration re-publishes `llm/adapters-updated`, which is what makes
     // every open selector reload without a restart.
@@ -418,6 +427,28 @@ export function apply(ctx, config) {
     },
   })
 
+  const quota = createQuotaService({
+    baseUrl: config.baseUrl,
+    readAuth: () => readCodexAuth(codexHome),
+    fetchJson,
+    now: Date.now,
+    // The page prints this in its "run codex" hint, so it must follow `codexHome`.
+    authPath: authFileDisplayPath(codexHome),
+  })
+  const turns = createTurns(ctx, () => guard.wake())
+  const guard = createGuard({ quota, turns, threshold: () => config.quotaThreshold.get() })
+  ctx.effect(() => () => guard.dispose(), 'codex-live.guard')
+  ctx.on('loader/volatile-update', () => guard.wake())
+  ctx.on('llm/stream', (request, next) => {
+    if (request.provider !== route || !request.sessionId || !isAgentLoopRequest(request)) return next()
+    // Delay downstream stream construction, including the pi-ai idle watchdog.
+    return (async function* () {
+      await guard.wait(request.sessionId, request.signal)
+      request.signal?.throwIfAborted()
+      yield* next()
+    })()
+  })
+
   handle = ctx.llm.registerAdapter([route], adapter)
   void refresh('startup').catch((error) => {
     ctx.logger.error('codex-live: initial catalog build failed', error)
@@ -427,13 +458,19 @@ export function apply(ctx, config) {
     ctx.effect(() => {
       let timer
       let watcher
+      let authChanged = false
       try {
         watcher = watch(codexHome, (_event, filename) => {
           if (filename !== null && filename !== CACHE_FILE && filename !== AUTH_FILE) return
+          authChanged ||= filename === null || filename === AUTH_FILE
           clearTimeout(timer)
           // Codex rewrites the cache atomically and in bursts; one coalesced
           // rebuild per burst keeps the reload and the selectors quiet.
           timer = setTimeout(() => {
+            if (authChanged) {
+              authChanged = false
+              void guard.checkAccount()
+            }
             void refresh('after a codex update').catch((error) => {
               ctx.logger.warn('codex-live: rebuild after a codex update failed', error)
             })
@@ -470,23 +507,14 @@ export function apply(ctx, config) {
     }
   })
 
-  const quota = createQuotaService({
-    baseUrl: config.baseUrl,
-    readAuth: () => readCodexAuth(codexHome),
-    fetchJson,
-    now: Date.now,
-    // The page prints this in its "run codex" hint, so it must follow `codexHome`.
-    authPath: authFileDisplayPath(codexHome),
-  })
-
   /*
    * `connection` is injected here rather than declared at module level: these
    * routes are one feature of the provider, and a composition without a Web
    * connection must keep serving the route's models. The injection also scopes
-   * route ownership, so both disappear when the connection does.
+   * route ownership, so they disappear when the connection does.
    */
   ctx.inject(['connection'], (scoped) => {
-    const routes = quotaRoutes(quota, route)
+    const routes = quotaRoutes(quota, route, turns)
     scoped.connection.fetch.register({
       path: QUOTA_PATH,
       methods: ['GET'],
@@ -498,6 +526,12 @@ export function apply(ctx, config) {
       methods: ['POST'],
       requestBody: 'buffered',
       fetch: routes.consume,
+    })
+    scoped.connection.fetch.register({
+      path: GUARD_PATH,
+      methods: ['GET', 'POST'],
+      requestBody: 'buffered',
+      fetch: routes.guard,
     })
   })
 }

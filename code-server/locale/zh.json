@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Code Server",
+    "description": "在侧边栏使用 code-server，同一工作区的会话共享一个持续运行的编辑器。"
+  }
+}

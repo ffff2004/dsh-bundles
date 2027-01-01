@@ -1,0 +1,5 @@
+- insert:
+    - id: code-server
+      name: '@ffff2004-dsh-packages/code-server'
+      config:
+        executable: code-server
